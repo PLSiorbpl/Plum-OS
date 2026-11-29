@@ -6,6 +6,7 @@
 #include "kernel/system.hpp"
 #include "kernel/Process/Process_manager.hpp"
 #include "APIC.hpp"
+#include "userspace.h"
 
 namespace IDT {
     const char* get_exception_name(const uint64_t int_no) {

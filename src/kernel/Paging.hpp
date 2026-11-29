@@ -3,6 +3,31 @@
 
 namespace Paging {
     #define PAGE_SIZE 4096
+    #define PAGE_ADDRESS_MASK 0x000FFFFFFFFFF000ULL
+
+    struct PageTable {
+        uint64_t entries[512];
+    } __attribute__((aligned(4096)));
+
+    struct AddressSpace {
+        PageTable* pml4;
+        uint64_t physical_address;
+    };
+
+    extern AddressSpace *kernel_space;
+    extern AddressSpace *process_space;
+
+    uint64_t alloc_page();
+
+    AddressSpace* CreateAddressSpace();
+    bool MapPage(const AddressSpace* space, uint64_t virt, uint64_t phys, uint64_t flags);
+
+    bool MapMemory(const AddressSpace* space, uint64_t virt, uint64_t phys, uint64_t size, uint64_t flags);
+
+    void ActivateAddressSpace(AddressSpace* space);
+    void DestroyAddressSpace(AddressSpace* space);
+
+    void Init();
 
     constexpr uint64_t None         = 0;
     constexpr uint64_t Present      = (1ULL << 0);
@@ -17,18 +42,10 @@ namespace Paging {
     constexpr uint64_t Global       = (1ULL << 8);
     constexpr uint64_t NoExecute    = (1ULL << 63);
 
-    extern uint64_t PML4[512];
-
-    void Init();
-    uint64_t alloc_page();
-    void Map_memory(uint64_t start, uint64_t end, uint64_t flags = 0);
-    void Map_memory_vp(uint64_t virt, uint64_t phys, uint64_t size, uint64_t flags = 0);
-    void Enable_paging();
-
     namespace Profile {
-        constexpr uint64_t KernelCode =  Present | User | Global;
-        constexpr uint64_t KernelData =  Present | User | Writable | NoExecute | Global;
-        constexpr uint64_t KernelStack = Present | User | Writable | NoExecute;
+        constexpr uint64_t KernelCode =  Present | Global;
+        constexpr uint64_t KernelData =  Present | Writable | NoExecute | Global;
+        constexpr uint64_t KernelStack = Present | Writable | NoExecute;
         constexpr uint64_t UserCode =    Present | User;
         constexpr uint64_t UserData =    Present | Writable | User | NoExecute;
         constexpr uint64_t MMIO =        Present | Writable | CacheDisable | NoExecute;

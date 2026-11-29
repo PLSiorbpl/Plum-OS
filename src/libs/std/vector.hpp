@@ -118,6 +118,9 @@ namespace std {
             T *old_data = m_data;
             m_data = static_cast<T*>(heap::malloc(sizeof(T) * new_size));
 
+            if (!m_data)
+                return;
+
             for (size_t i = 0; i < m_size; i++) {
                 new (&m_data[i]) T(std::move(old_data[i]));
                 old_data[i].~T();
@@ -125,6 +128,21 @@ namespace std {
 
             m_capacity = new_size;
             heap::free(old_data);
+        }
+
+        void resize(const size_t new_size) {
+            if (new_size > m_capacity)
+                reserve(new_size);
+
+            if (new_size > m_size) {
+                for (size_t i = m_size; i < new_size; i++)
+                    new (&m_data[i]) T();
+            } else {
+                for (size_t i = new_size; i < m_size; i++)
+                    m_data[i].~T();
+            }
+
+            m_size = new_size;
         }
 
         void push_back(T x) {
@@ -156,6 +174,18 @@ namespace std {
 
         const T& operator[](size_t index) const {
             return m_data[index];
+        }
+
+        T& at(size_t index) {
+            if (index < m_size)
+                return m_data[index];
+            return T();
+        }
+
+        const T& at(size_t index) const {
+            if (index < m_size)
+                return m_data[index];
+            return T();
         }
     };
 }

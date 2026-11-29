@@ -29,13 +29,39 @@ namespace std {
     }
 
     template<typename T>
-    T pow(T a, const int t) {
-        if (t <= 0) return 1; // no x^-1 yet
-        T ret = a;
-        for (int i = 1; i < t; i++) {
-            ret *= a;
+    constexpr T pow(T base, int exp) {
+        T result = 1;
+        bool negative = exp < 0;
+        unsigned int e = negative ? -static_cast<unsigned int>(exp) :  static_cast<unsigned int>(exp);
+
+        while (e) {
+            if (e & 1) result *= base;
+            base *= base;
+            e >>= 1;
         }
-        return ret;
+
+        return negative ? 1 / result : result;
+    }
+
+    // TODO learn this bc ai made
+    template<typename T>
+    T exp(T x) {
+        T ln2 = T(0.693147180559945);
+        T k = (x >= T(0)) ? T((int)(x / ln2 + T(0.5))) : T(-(int)(-x / ln2 + T(0.5)));
+        T r = x - k * ln2;
+
+        T term = T(1), sum = T(1);
+        for (int i = 1; i < 20; i++) {
+            term *= r / T(i);
+            sum += term;
+            if (term < T(1e-15)) break;
+        }
+
+        T result = sum;
+        int ki = (int)k;
+        if (ki > 0) { for (int i = 0; i < ki; i++) result *= T(2); }
+        else        { for (int i = 0; i < -ki; i++) result /= T(2); }
+        return result;
     }
 
     inline int floor(float a) {

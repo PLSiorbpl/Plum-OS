@@ -39,7 +39,7 @@ void drivers::ahci::ahci::init() {
     }, irq);
 
     hba = reinterpret_cast<volatile hba_memory*>(static_cast<u64>(device.bar[5] & 0xFFFFFFF0));
-    Paging::Map_memory(reinterpret_cast<u64>(hba), reinterpret_cast<u64>(hba) + sizeof(hba_memory), Paging::Profile::MMIO);
+    Paging::MapMemory(Paging::kernel_space, reinterpret_cast<u64>(hba), reinterpret_cast<u64>(hba), reinterpret_cast<u64>(hba) + sizeof(hba_memory), Paging::Profile::MMIO);
 
     //if (hba->cap2 & 1) {
     //    hba->bohc |= (1 << 1);

@@ -9,87 +9,116 @@ extern u64 kernel_address_vert;
 extern u64 kernel_address_phys;
 
 namespace Paging {
-    alignas(4096) uint64_t PML4[512];
+    AddressSpace *kernel_space = nullptr;
+    AddressSpace *process_space = nullptr;
+
+    AddressSpace *CreateAddressSpace() {
+        auto *address_space = new AddressSpace();
+
+        if (!address_space)
+            return nullptr;
+
+        address_space->physical_address = alloc_page();
+
+        if (!address_space->physical_address) {
+            delete address_space;
+            return nullptr;
+        }
+
+        address_space->pml4 = reinterpret_cast<PageTable *>(to_virtual(address_space->physical_address));
+
+        if (!kernel_space) return address_space;
+
+        for (uint64_t i = 256; i < 512; i++) {
+            address_space->pml4->entries[i] = kernel_space->pml4->entries[i];
+        }
+
+        return address_space;
+    }
 
     void Init() {
-        for (uint64_t& i : PML4)
-            i = 0;
+        kernel_space = CreateAddressSpace();
     }
 
     uint64_t alloc_page() {
         const auto virt = reinterpret_cast<uint64_t>(heap::malloc_align(4096, 4096));
         memset(reinterpret_cast<void*>(virt), 0, 4096);
-        return virt - hhdm_offset;
+        return to_physical(virt);
     }
 
-    // TODO
-    // fix being able to map only 0-136MB
-    void Map_memory(uint64_t start, uint64_t end, const uint64_t flags) {
-        start = start & ~(4095);
-        end = (end + 4095) & ~(4095);
+    bool MapPage(const AddressSpace *space, const uint64_t virt, const uint64_t phys, const uint64_t flags) {
+        if (!space || !space->pml4)
+            return false;
 
-        for (uint64_t addr = start; addr < end; addr += 4096) {
-            const uint64_t pml4_i = (addr >> 39) & 0x1FF;
-            const uint64_t pdpt_i = (addr >> 30) & 0x1FF;
-            const uint64_t pd_i = (addr >> 21) & 0x1FF;
-            const uint64_t pt_i   = (addr >> 12) & 0x1FF;
+        if ((virt & 0xFFF) || (phys & 0xFFF))
+            return false;
 
-            if (!(PML4[pml4_i] & Present)) {
-                const uint64_t new_table = alloc_page();
-                PML4[pml4_i] = new_table | Present | Writable | User;
+        const uint64_t pml4_i = (virt >> 39) & 0x1FF;
+        const uint64_t pdpt_i = (virt >> 30) & 0x1FF;
+        const uint64_t pd_i = (virt >> 21) & 0x1FF;
+        const uint64_t pt_i = (virt >> 12) & 0x1FF;
+        const bool user = flags & User;
+
+        auto get_table = [&](uint64_t& entry) -> PageTable* {
+            if (!(entry & Present)) {
+                const uint64_t new_phys = alloc_page();
+
+                if (!new_phys)
+                    return nullptr;
+
+                entry = new_phys | Present | Writable;
             }
+            if (user)
+                entry |= User;
 
-            auto* PDPT = reinterpret_cast<uint64_t*>(to_virtual(PML4[pml4_i] & ~0xFFFULL));
-            if (!(PDPT[pdpt_i] & Present)) {
-                const uint64_t new_table = alloc_page();
-                PDPT[pdpt_i] = new_table | Present | Writable | User;
-            }
+            return reinterpret_cast<PageTable *>(to_virtual(entry & PAGE_ADDRESS_MASK));
+        };
 
-            auto *PD = reinterpret_cast<uint64_t*>(to_virtual(PDPT[pdpt_i] & ~0xFFFULL));
-            if (!(PD[pd_i] & Present)) {
-                const uint64_t new_table = alloc_page();
-                PD[pd_i] = new_table | Present | Writable | User;
-            }
+        PageTable* pdpt = get_table(space->pml4->entries[pml4_i]);
+        if (!pdpt)
+            return false;
 
-            auto* PT = reinterpret_cast<uint64_t*>(to_virtual(PD[pd_i] & ~0xFFFULL));
-            PT[pt_i] = addr | flags; // Physical == Virtual (identity mapping)
+        PageTable* pd = get_table(pdpt->entries[pdpt_i]);
+        if (!pd)
+            return false;
+
+        PageTable* pt = get_table(pd->entries[pd_i]);
+        if (!pt)
+            return false;
+
+        // mapping already exists
+        if (pt->entries[pt_i] & Present)
+            return false;
+
+        pt->entries[pt_i] = phys | flags | Present;
+
+        return true;
+    }
+
+    bool MapMemory(const AddressSpace *space, const uint64_t virt, const uint64_t phys, const uint64_t size, const uint64_t flags) {
+        if (!space || !space->pml4)
+            return false;
+
+        if ((virt & 0xFFF) || (phys & 0xFFF))
+            return false;
+
+        if (size > UINT64_MAX - virt || size > UINT64_MAX - phys)
+            return false;
+
+        for (uint64_t offset = 0; offset < size; offset += PAGE_SIZE) {
+            if (!MapPage(space, virt + offset, phys + offset, flags))
+                return false;
         }
+
+        return true;
     }
 
-    void Map_memory_vp(uint64_t virt, uint64_t physical, uint64_t size, uint64_t flags) {
-        for (uint64_t offset = 0; offset < size; offset += 4096) {
-            uint64_t v = virt + offset;
-            uint64_t p = physical + offset;
-
-            const uint64_t pml4_i = (v >> 39) & 0x1FF;
-            const uint64_t pdpt_i = (v >> 30) & 0x1FF;
-            const uint64_t pd_i   = (v >> 21) & 0x1FF;
-            const uint64_t pt_i   = (v >> 12) & 0x1FF;
-
-            if (!(PML4[pml4_i] & Present)) {
-                uint64_t phys = alloc_page(); // returns physical addr, already zeroed
-                PML4[pml4_i] = phys | Present | Writable | User;
-            }
-
-            auto* PDPT = reinterpret_cast<uint64_t*>(to_virtual(PML4[pml4_i] & ~0xFFFULL));
-            if (!(PDPT[pdpt_i] & Present)) {
-                uint64_t phys = alloc_page();
-                PDPT[pdpt_i] = phys | Present | Writable | User;
-            }
-
-            auto *PD = reinterpret_cast<uint64_t*>(to_virtual(PDPT[pdpt_i] & ~0xFFFULL));
-            if (!(PD[pd_i] & Present)) {
-                uint64_t phys = alloc_page();
-                PD[pd_i] = phys | Present | Writable | User;
-            }
-
-            auto* PT = reinterpret_cast<uint64_t*>(to_virtual(PD[pd_i] & ~0xFFFULL));
-            PT[pt_i] = p | flags; // caller is responsible for all flags
-        }
-    }
-
-    void Enable_paging() {
-        auto pml4_phys = reinterpret_cast<uint64_t>(PML4) - kernel_address_vert + kernel_address_phys;
+    void ActivateAddressSpace(AddressSpace *space) {
+        auto pml4_phys = space->physical_address;
         asm volatile("mov %0, %%cr3" :: "r"(pml4_phys));
+    }
+
+    void DestroyAddressSpace(AddressSpace *space) {
+
     }
 }

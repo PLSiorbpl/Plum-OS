@@ -7,6 +7,7 @@
 #include "std/iostream.hpp"
 #include "std/printf.hpp"
 #include "std/string.h"
+#include "User_Programs/AI/main.hpp"
 #include "User_Programs/MyCraft/main.hpp"
 
 Command commands[] = {
@@ -275,6 +276,10 @@ Command commands[] = {
                     std::printf("&fmkdir: &ccannot create directory %s\n", std::Output::std_out, argv[i]);
                 }
             }
+        }
+    }, {
+        "ai", [](int argc, char** argv) {
+            AI::main(argc, argv);
         }
     }
 };

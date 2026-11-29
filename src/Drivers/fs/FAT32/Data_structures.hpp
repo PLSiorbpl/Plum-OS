@@ -1,5 +1,6 @@
 #pragma once
 #include "std/types.hpp"
+#include "Drivers/fs/partition/gpt_partition.h"
 
 namespace fs::FAT32 {
     struct eBPB {

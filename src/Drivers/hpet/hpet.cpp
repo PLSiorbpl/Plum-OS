@@ -86,7 +86,7 @@ namespace hpet {
 
         auto physical_address = hpet->address.address;
         auto virtual_address = to_virtual(physical_address);
-        Paging::Map_memory_vp(virtual_address, physical_address, 0x1000, Paging::Profile::MMIO);
+        Paging::MapMemory(Paging::kernel_space, virtual_address, physical_address, 0x1000, Paging::Profile::MMIO);
         hpet_base = reinterpret_cast<volatile u64*>(virtual_address);
 
         capability_register cap {};

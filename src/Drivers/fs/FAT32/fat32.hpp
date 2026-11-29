@@ -2,10 +2,7 @@
 #include "Drivers/achi/ahci_device.h"
 #include "Drivers/fs/partition/partition_manager.h"
 #include "Data_structures.hpp"
-
-namespace fs {
-    class FAT32FileSystem;
-}
+#include "FAT32FileSystem.hpp"
 
 namespace fs::FAT32 {
     class fat32_manager {

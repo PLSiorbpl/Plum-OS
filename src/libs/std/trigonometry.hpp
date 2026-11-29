@@ -2,6 +2,7 @@
 
 namespace std {
     constexpr float PI = 3.14159265f;
+    constexpr float E = 2.71828;
     constexpr float HALF_PI = PI/2.0f;
     constexpr float TWO_PI = 6.28318530718f;
     constexpr float STEP = 1024.0f/TWO_PI;

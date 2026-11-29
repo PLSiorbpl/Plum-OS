@@ -8,7 +8,6 @@
 #include "log.h"
 #include "kernel/Memory/heap.hpp"
 #include "arch/x86_64/IDT/IDT.hpp"
-#include "kernel/Sleep.hpp"
 #include "kernel/Paging.hpp"
 #include "arch/x86_64/gdt/gdt.h"
 #include "Drivers/achi/ahci.h"
@@ -26,7 +25,6 @@
 #include "uacpi/uacpi.h"
 #include "Drivers/fs/FAT32/fat32.hpp"
 #include "kernel/Process/Process_manager.hpp"
-#include "Drivers/fs/FAT32/FAT32FileSystem.hpp"
 
 extern u64 kernel_address_vert;
 extern u64 kernel_address_phys;
@@ -44,14 +42,15 @@ namespace systemPL {
 
     void Init(framebuffer::framebuffer_info framebuffer_info, u64 heap_addr) {
         init_tss();
-        Paging::Init(); // 4KB page size
 
         // Heap Initialization
         heap::heap_init(1024*1024*256, heap_addr);
-        Paging::Map_memory_vp(heap_addr, to_physical(heap_addr), 1024*1024*256, Paging::Profile::KernelData);
+
+        Paging::Init();
+        Paging::MapMemory(Paging::kernel_space, heap_addr, to_physical(heap_addr), 1024*1024*256, Paging::Profile::UserData);
 
         u64 kernel_size = reinterpret_cast<u64>(&Linker::__kernel_end) - reinterpret_cast<u64>(&Linker::__kernel_start);
-        Paging::Map_memory_vp(kernel_address_vert, kernel_address_phys, kernel_size, Paging::Profile::KernelCode | Paging::Writable);
+        Paging::MapMemory(Paging::kernel_space, kernel_address_vert, kernel_address_phys, kernel_size, Paging::Profile::UserCode | Paging::Writable);
 
         // Map HHDM
         for (u64 i = 0; i < memmap_request.response->entry_count; i++) {
@@ -61,15 +60,15 @@ namespace systemPL {
                 case LIMINE_MEMMAP_BOOTLOADER_RECLAIMABLE:
                 case LIMINE_MEMMAP_ACPI_RECLAIMABLE:
                 case LIMINE_MEMMAP_ACPI_NVS:
-                case LIMINE_MEMMAP_FRAMEBUFFER:
-                    Paging::Map_memory_vp(hhdm_offset + entry->base, entry->base, entry->length, Paging::Profile::KernelData);
+                //case LIMINE_MEMMAP_FRAMEBUFFER:
+                    Paging::MapMemory(Paging::kernel_space, hhdm_offset + entry->base, entry->base, entry->length, Paging::Profile::UserData);
                     break;
                 default:
                     break;
             }
         }
 
-        Paging::Enable_paging();
+        Paging::ActivateAddressSpace(Paging::kernel_space);
 
         fb.init(framebuffer_info);
 
@@ -111,12 +110,6 @@ namespace systemPL {
                 ext2.init(*device);
                 ext2.mount("/ext2");
             }
-
-            //auto size = static_cast<double>(device->get_sector_count() * device->get_sector_size());
-            //log::info("Device info for device %i: \n"
-            //    "\tModel: %s\n"
-            //    "\tFirmware version: %s\n"
-            //    "\tSize: %f%s\n", i, device->get_model(), device->get_firmware(), size, std::format_size(size));
             fat_manager.init(*device);
         }
         fat_manager.mount();

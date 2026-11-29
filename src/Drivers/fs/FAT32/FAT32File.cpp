@@ -1,7 +1,6 @@
 #include "FAT32FileSystem.hpp"
 #include "Data_structures.hpp"
 #include "kernel/Process/fs_types.hpp"
-#include "kernel/log.h"
 #include "std/types.hpp"
 #include "kernel/Process/FileDescriptor.hpp"
 #include "std/string.h"
@@ -378,8 +377,8 @@ namespace fs {
                 used_bytes += reclen;
 
                 current->inode = idx;
-                current->name_length = reclen;
-                current->entry_size = idx;
+                current->name_length = name_len - 1;
+                current->entry_size = reclen;
                 memcpy(current->name, name, name_len);
 
                 if (long_name[0] != '\0')

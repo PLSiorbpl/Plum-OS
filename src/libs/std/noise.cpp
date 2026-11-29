@@ -11,7 +11,7 @@ namespace std {
     }
 
     float random::fget() {
-        return static_cast<float>(iget()) / 4294967295.0f;
+        return static_cast<float>(iget() >> 40) / 16777216.0f;
     }
 
     uint32_t perlin2d::hash(const int64_t x, const int64_t y) {

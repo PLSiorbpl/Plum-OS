@@ -20,7 +20,7 @@ uacpi_status uacpi_kernel_get_rsdp(uacpi_phys_addr* out_rsdp_address) {
 }
 
 void* uacpi_kernel_map(uacpi_phys_addr addr, uacpi_size len) {
-    Paging::Map_memory_vp(to_virtual(addr), addr, len, Paging::Profile::MMIO);
+    Paging::MapMemory(Paging::kernel_space, to_virtual(addr), addr, len, Paging::Profile::MMIO);
     return reinterpret_cast<void*>(to_virtual(addr));
 }
 
