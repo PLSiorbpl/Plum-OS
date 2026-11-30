@@ -26,30 +26,46 @@ namespace drivers::ahci {
             if (!buffer || !port || sector_size == 0)
                 return false;
 
+            auto* out = reinterpret_cast<u8*>(buffer);
             u32 remaining = count;
             u64 current_sector = start + offset / sector_size;
-            u32 offset_in_sector = offset % sector_size;
-            u32 buffer_offset = 0;
+            const u32 offset_in_sector = offset % sector_size;
 
-            const auto temp = static_cast<u16 *>(heap::malloc_align(sector_size, 0x1000));
-            if (!temp)
-                return false;
-            while (remaining > 0) {
+            if (offset_in_sector != 0 || remaining < sector_size) {
                 const u32 available = sector_size - offset_in_sector;
                 const u32 chunk = remaining < available ? remaining : available;
-
-                if (!read(current_sector, 1, temp)) {
-                    heap::free_align(temp);
+                if (!read_partial_sector(current_sector, offset_in_sector, chunk, out))
                     return false;
-                }
-                memmove(reinterpret_cast<u8*>(buffer) + buffer_offset, reinterpret_cast<u8 *>(temp) + offset_in_sector, chunk);
-
+                out += chunk;
                 remaining -= chunk;
-                buffer_offset += chunk;
                 current_sector++;
-                offset_in_sector = 0;
             }
-            heap::free_align(temp);
+
+            if ((reinterpret_cast<u64>(out) & 1) == 0) {
+                u32 max_sectors = (MAX_PRDT_SIZE - 1) * 4096 / sector_size;
+                if (max_sectors > 0xFFFF)
+                    max_sectors = 0xFFFF;
+
+                while (remaining >= sector_size) {
+                    u32 sectors = remaining / sector_size;
+                    if (sectors > max_sectors)
+                        sectors = max_sectors;
+                    if (!read(current_sector, sectors, reinterpret_cast<u16*>(out)))
+                        return false;
+                    out += sectors * sector_size;
+                    remaining -= sectors * sector_size;
+                    current_sector += sectors;
+                }
+            }
+
+            while (remaining > 0) {
+                const u32 chunk = remaining < sector_size ? remaining : sector_size;
+                if (!read_partial_sector(current_sector, 0, chunk, out))
+                    return false;
+                out += chunk;
+                remaining -= chunk;
+                current_sector++;
+            }
             return true;
         }
 
@@ -112,6 +128,17 @@ namespace drivers::ahci {
         [[nodiscard]] u64 get_sector_size() const { return sector_size; }
         [[nodiscard]] bool is_active() const { return active; }
     private:
+        bool read_partial_sector(const u64 sector, const u32 offset, const u32 len, u8* out) const {
+            const auto temp = static_cast<u16*>(heap::malloc_align(sector_size, 0x1000));
+            if (!temp)
+                return false;
+            const bool ok = read(sector, 1, temp);
+            if (ok)
+                memmove(out, reinterpret_cast<u8*>(temp) + offset, len);
+            heap::free_align(temp);
+            return ok;
+        }
+
         ahci_port* port = nullptr;
 
         char model[41] = {};

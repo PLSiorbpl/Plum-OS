@@ -15,7 +15,7 @@ namespace drivers::ahci {
     constexpr u64 CMD_FR_BIT = 0x4000;
     constexpr u64 CMD_ST_BIT = 0x0001;
 
-    constexpr u8 MAX_PRDT_SIZE = 8;
+    constexpr u16 MAX_PRDT_SIZE = 248;
     constexpr u32 PORT_BUFFER_SIZE = 128 * 1024;
 
     constexpr u32 ATA_CMD_IDENTIFY = 0xEC;
@@ -148,6 +148,7 @@ namespace drivers::ahci {
         // 0x80
         prdt_entry prdt[MAX_PRDT_SIZE];	// Physical region descriptor table entries, 0 ~ 65535
     };
+    static_assert(sizeof(command_table) <= 4096);
 
     struct command_slot {
         command_table* table {};

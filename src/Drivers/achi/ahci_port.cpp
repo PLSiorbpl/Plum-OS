@@ -68,7 +68,7 @@ namespace drivers::ahci {
         for (int i = 0; i < 32; ++i) {
             command_list[i].prd_table_length = 0;
 
-            command_slots[i].table = static_cast<command_table*>(allocate_virtual_memory(sizeof(command_table), 128));
+            command_slots[i].table = static_cast<command_table*>(allocate_virtual_memory(sizeof(command_table), 4096));
             command_slots[i].complete = false;
             command_slots[i].error = false;
 
@@ -336,16 +336,7 @@ namespace drivers::ahci {
         x64::set_INT_flag(false);
         port->command_issue = 1 << slot;
         x64::set_INT_flag(true);
-        if (!wait_for_port_completion(slot))
-            return false;
-
-        for (int i = 0; i < 10000000; ++i) {
-            if (has_received_command_data[slot]) {
-                has_received_command_data[slot] = false;
-                return true;
-            }
-        }
-        return true;
+        return wait_for_port_completion(slot);
     }
 
     void ahci_port::clear_interrupt_errors() {
