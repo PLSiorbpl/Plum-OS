@@ -14,6 +14,13 @@ namespace hash {
     };
 
     template<>
+    struct hash<unsigned int> {
+        size_t operator()(const unsigned int x) const {
+            return static_cast<size_t>(x);
+        }
+    };
+
+    template<>
     struct hash<uint64_t> {
         size_t operator()(const uint64_t x) const {
             return static_cast<size_t>(x);

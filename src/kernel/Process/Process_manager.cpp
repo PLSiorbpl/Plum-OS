@@ -2,6 +2,7 @@
 
 #include "arch/x86_64/gdt/gdt.h"
 #include "arch/x86_64/syscall/syscall.h"
+#include "kernel/Process/FileDescriptor.hpp"
 #include "kernel/log.h"
 #include "kernel/Memory/heap.hpp"
 
@@ -132,36 +133,6 @@ namespace vfs {
             return 1;
         }
         return -1;
-    }
-
-    OpenFile* create_open_file(FileObject* object, uint32_t flags) {
-        if (!object)
-            return nullptr;
-
-        auto* file = new OpenFile{};
-
-        if (!file)
-            return nullptr;
-
-        file->object = object;
-        file->position = 0;
-        file->flags = flags;
-        file->ref_count = 1;
-
-        return file;
-    }
-
-    void release_open_file(OpenFile* file) {
-        if (!file)
-            return;
-
-        if (--file->ref_count > 0)
-            return;
-
-        if (file->object)
-            file->object->close();
-
-        delete file;
     }
 
     VFS vfs;

@@ -17,7 +17,7 @@ namespace fs {
         return true;
     }
 
-    FileObject *FAT32FileSystem::open(const char *path, int flags) {
+    OpenFile* FAT32FileSystem::open(const char *path, int flags) {
         if (path[0] == '\0') {
             FAT32::file_entry entry = {};
             entry.file_name[0] = '\0';
@@ -97,7 +97,7 @@ namespace fs {
         }
     }
 
-    FileObject *FAT32FileSystem::create_entry(uint64_t *lba, const char *name, bool directory) {
+    OpenFile* FAT32FileSystem::create_entry(uint64_t *lba, const char *name, bool directory) {
         auto *buffer = static_cast<FAT32::file_entry *>(heap::malloc(cluster_size));
         if (!buffer)
             return nullptr;
@@ -140,7 +140,7 @@ namespace fs {
                         log::error("[ FAT32 ] Failed to write entry: lba=%l cluster_size=%u", *lba, cluster_size);
                         return nullptr;
                     }
-                    FileObject *ptr = nullptr;
+                    OpenFile* ptr = nullptr;
                     if (directory)
                         ptr = new FAT32Dir(this, entry, i * sizeof(FAT32::file_entry), calculate_lba(cluster));
                     else
@@ -236,7 +236,7 @@ namespace fs {
         return true;
     }
 
-    FileObject *FAT32FileSystem::find_entry(uint64_t *lba, const char *entry) {
+    OpenFile *FAT32FileSystem::find_entry(uint64_t *lba, const char *entry) {
         auto *buffer = static_cast<FAT32::file_entry *>(heap::malloc(cluster_size));
         if (!buffer)
             return nullptr;
@@ -277,7 +277,7 @@ namespace fs {
                 size_t len = slash ? static_cast<size_t>(slash - entry) : std::strlen(entry);
 
                 if (std::strncmp(name, entry, len) == 0 && name[len] == '\0') {
-                    FileObject *ptr = nullptr;
+                    OpenFile *ptr = nullptr;
                     if (buffer[i].attributes & 0x10)
                         ptr = new FAT32Dir(this, buffer[i], i * sizeof(FAT32::file_entry), calculate_lba(cluster));
                     else
@@ -569,7 +569,7 @@ namespace fs {
         return succes;
     }
 
-    void FAT32FileSystem::close(const FileObject *file) {
+    void FAT32FileSystem::close(const OpenFile *file) {
         if (!file) return;
         for (int i = 0; i < files.size(); i++) {
             if (files[i].get() == file) {

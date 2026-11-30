@@ -4,28 +4,38 @@
 #include "fs_types.hpp"
 
 namespace vfs {
-    class FileObject {
-    public:
-        virtual ~FileObject() = default;
+    class FileSystem;
 
-        virtual int64_t read(void* buffer, size_t size) { return -1; }
-        virtual int64_t write(const void* buffer, size_t size) { return -1; }
-        virtual int64_t seek(int64_t offset, unsigned int whence) { return -1; }
-        virtual int truncate(uint64_t lenght) { return -1; }
-        [[nodiscard]] virtual int64_t size() const { return -1; }
-        [[nodiscard]] virtual bool is_directory() const { return false; }
-        virtual int Stat(stat* info) const { return -1; }
-        virtual int getdents64(DirectoryEntry *dirent, unsigned int count) { return -1; }
-        virtual void close() {}
+    class FileObject {
+        public:
+            explicit FileObject(FileSystem& fs) : fs(fs) {}
+            virtual ~FileObject() = default;
+
+            u64 ref_count = 0;
+        protected:
+            FileSystem& fs;
+            bool dirty = false;
     };
 
-    struct OpenFile {
-        FileObject* object = nullptr;
+    class OpenFile {
+        public:
+            virtual ~OpenFile() = default;
 
-        uint64_t position = 0;
-        uint32_t flags = 0;
+            virtual int64_t read(void* buffer, size_t size) { return -1; }
+            virtual int64_t write(const void* buffer, size_t size) { return -1; }
+            virtual int64_t seek(int64_t offset, unsigned int whence) { return -1; }
+            virtual int truncate(uint64_t lenght) { return -1; }
+            [[nodiscard]] virtual int64_t size() const { return -1; }
+            [[nodiscard]] virtual bool is_directory() const { return false; }
+            virtual int Stat(stat* info) const { return -1; }
+            virtual int getdents64(DirectoryEntry64 *dirent, unsigned int count) { return -1; }
+            virtual void close() {}
+            FileObject* object = nullptr;
+            u64 ref_count = 0;
 
-        int32_t ref_count = 0;
+        protected:
+            u64 position = 0;
+            u32 flags = 0;
     };
 
     struct FDEntry {
@@ -36,7 +46,7 @@ namespace vfs {
     class FileSystem {
     public:
         virtual ~FileSystem() = default;
-        virtual FileObject* open(const char* path, int flags) = 0;
+        virtual OpenFile* open(const char* path, int flags) = 0;
         virtual int mkdir(const char *pathname, int mode) { return -1; }
     };
 
@@ -55,7 +65,7 @@ namespace vfs {
 
         bool mount(const char* path, FileSystem* fs);
         bool unmount(const char* path);
-        FileObject *open(const char *path, int flags);
+        OpenFile* open(const char *path, int flags);
         int mkdir(const char *pathname, int mode);
     };
 

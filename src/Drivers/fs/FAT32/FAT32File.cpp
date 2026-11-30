@@ -313,7 +313,7 @@ namespace fs {
         return true;
     }
 
-    int FAT32Dir::getdents64(DirectoryEntry *dirent, const unsigned int count) {
+    int FAT32Dir::getdents64(DirectoryEntry64 *dirent, const unsigned int count) {
         if (!filesystem || !filesystem->get_dev() || !dirent || cluster_size == 0 || start_lba < 2)
             return -1;
 
@@ -363,23 +363,23 @@ namespace fs {
                     continue;
                 }
 
-                auto *current = reinterpret_cast<DirectoryEntry *>(reinterpret_cast<uint8_t *>(dirent) + used_bytes);
+                auto *current = reinterpret_cast<DirectoryEntry64 *>(reinterpret_cast<uint8_t *>(dirent) + used_bytes);
 
                 const size_t name_len = std::strlen(name) + 1;
-                size_t reclen = offsetof(DirectoryEntry, name) + name_len;
+                size_t reclen = offsetof(DirectoryEntry64, name) + name_len;
                 reclen = (reclen + 7) & ~7;
 
                 if (used_bytes + reclen > count) { heap::free(entry); return used_bytes; }
 
-                if (entry[i].attributes & 0x10) { // Dir
-                    current->type = DirectoryEntryType::Directory;
-                } else if (entry[i].attributes & 0x20) { // File
-                    current->type = DirectoryEntryType::File;
-                }
+                if (entry[i].attributes & 0x10) // Dir
+                    current->type = DirectoryEntryType64::Directory;
+                else
+                    current->type = DirectoryEntryType64::File;
                 used_bytes += reclen;
 
                 current->inode = idx;
-                current->name_length = name_len - 1;
+
+                current->offset = idx + 1;
                 current->entry_size = reclen;
                 memcpy(current->name, name, name_len);
 

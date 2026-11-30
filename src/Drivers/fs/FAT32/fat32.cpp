@@ -3,6 +3,7 @@
 #include "FAT32FileSystem.hpp"
 #include "Drivers/fs/partition/gpt_partition.h"
 #include "Drivers/fs/partition/partition_manager.h"
+#include "kernel/Process/FileDescriptor.hpp"
 #include "kernel/log.h"
 
 namespace fs::FAT32 {
@@ -65,7 +66,7 @@ namespace fs::FAT32 {
     }
 
     void fat32_manager::mount() {
-        vfs::FileObject *file = nullptr;
+        vfs::OpenFile *file = nullptr;
         FAT32FileSystem *root_fs32 = nullptr;
 
         for (auto &fat32_fs : fatfile_systems) {

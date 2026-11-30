@@ -1,8 +1,9 @@
 #pragma once
+#include "std/hash.hpp"
 #include "vector.hpp"
 
 namespace std {
-    template<typename Key, typename Value, typename Hash>
+    template<typename Key, typename Value, typename Hash = hash::hash<Key>>
     class hash_map {
     public:
         struct Entry {

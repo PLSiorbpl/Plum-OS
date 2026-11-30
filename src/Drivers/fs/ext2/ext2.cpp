@@ -1,17 +1,31 @@
 #include "ext2.hpp"
 #include "kernel/Memory/heap.hpp"
+#include "kernel/Process/FileDescriptor.hpp"
 #include "kernel/log.h"
 #include "kernel/system.hpp"
 #include "std/types.hpp"
 
 namespace fs::ext2 {
-    vfs::FileObject* Ext2::open(const char* path, int flags) {
-        auto start = path;
-        auto* inode = read_inode(2);
-        DirectoryEntry* final_entry = nullptr;
-        if (!inode)
+    Ext2File* Ext2::get_file(u32 ino) {
+        if (auto* cached = cache.find(ino))
+            return *cached;
+
+        Inode* raw = read_inode(ino);
+        if (!raw)
             return nullptr;
 
+        auto* file = new Ext2File(*this, *raw, ino);
+        delete raw;
+        cache.insert(ino, std::move(file));
+        return file;
+    }
+
+    vfs::OpenFile* Ext2::open(const char* path, int flags) {
+        Ext2File* current = get_file(2);
+        if (!current)
+            return nullptr;
+
+        const char* start = path;
         while (true) {
             while (*start == '/')
                 start++;
@@ -20,22 +34,12 @@ namespace fs::ext2 {
 
             const char* end = std::strchr(start, '/');
             size_t len = end ? static_cast<size_t>(end - start) : std::strlen(start);
-
-            char name[256];
-            if (len > 255) {
-                delete inode;
+            if (len > 255 || current->inode.mode.type != InodeType::Directory)
                 return nullptr;
-            }
-            memcpy(name, start, len);
 
-            if (inode->mode.type != InodeType::Directory) {
-                delete inode;
-                return nullptr;
-            }
-
-            u64 size = inode->size_bytes_lo;
+            u64 size = current->inode.size_bytes_lo;
             u8* buf = new u8[size];
-            resolve_inode(*inode, buf);
+            resolve_inode(current->inode, buf);
 
             u32 child = 0;
             u64 offset = 0;
@@ -44,23 +48,20 @@ namespace fs::ext2 {
                 if (entry->entry_size == 0)
                     break;
 
-                if (entry->inode != 0 && len == entry->name_length && memcmp(entry->name, name, len)) {
+                if (entry->inode != 0 && len == entry->name_length && memcmp(entry->name, start, len)) {
                     child = entry->inode;
-                    final_entry = entry;
                     break;
                 }
 
                 offset += entry->entry_size;
             }
-
             delete[] buf;
-            delete inode;
 
             if (child == 0)
                 return nullptr;
 
-            inode = read_inode(child);
-            if (!inode)
+            current = get_file(child);
+            if (!current)
                 return nullptr;
 
             if (!end)
@@ -68,7 +69,7 @@ namespace fs::ext2 {
             start = end + 1;
         }
 
-        return new Ext2File(*this, inode, final_entry);
+        return new Ext2OpenFile(*current);
     }
 
     void Ext2::init(drivers::ahci::ahci_device& dev) {

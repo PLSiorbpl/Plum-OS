@@ -18,14 +18,14 @@ namespace fs {
         uint64_t data_sectors = 0;
         uint64_t max_cluster = 0;
 
-        std::vector<std::unique_ptr<vfs::FileObject>> files;
+        std::vector<std::unique_ptr<vfs::OpenFile>> files;
 
     public:
         bool mount(drivers::ahci::ahci_device &dev, const FAT32::fat_info& part);
-        vfs::FileObject *open(const char *path, int flags) override;
+        vfs::OpenFile *open(const char *path, int flags) override;
         int mkdir(const char *pathname, int mode) override;
-        vfs::FileObject *find_entry(uint64_t *lba, const char *entry);
-        vfs::FileObject *create_entry(uint64_t *lba, const char *name, bool directory);
+        vfs::OpenFile *find_entry(uint64_t *lba, const char *entry);
+        vfs::OpenFile *create_entry(uint64_t *lba, const char *name, bool directory);
         bool initialize_directory(FAT32::file_entry *entry, uint64_t *lba, uint64_t parent_cluster);
 
         bool get_next_cluster(uint64_t cluster, uint64_t *next) const;
@@ -44,10 +44,10 @@ namespace fs {
         [[nodiscard]] drivers::ahci::ahci_device *get_dev() const { return device; }
         [[nodiscard]] const FAT32::fat_info *get_fat() const { return &fat; }
         [[nodiscard]] uint64_t get_root_cluster() const { return root_cluster; }
-        void close(const vfs::FileObject *file);
+        void close(const vfs::OpenFile *file);
     };
 
-    class FAT32File : public vfs::FileObject {
+    class FAT32File : public vfs::OpenFile {
         FAT32FileSystem *filesystem = nullptr;
         FAT32::file_entry file = {};
         uint64_t first_cluster;
@@ -72,7 +72,7 @@ namespace fs {
         void close() override;
     };
 
-    class FAT32Dir : public vfs::FileObject {
+    class FAT32Dir : public vfs::OpenFile {
         FAT32FileSystem *filesystem = nullptr;
         FAT32::file_entry file = {};
         uint64_t first_cluster;
@@ -87,7 +87,7 @@ namespace fs {
     public:
         FAT32Dir(FAT32FileSystem *filesystem, const FAT32::file_entry &file, uint64_t directory_entry_offset, uint64_t directory_entry_lba);
 
-        int getdents64(DirectoryEntry *dirent, unsigned int count) override;
+        int getdents64(DirectoryEntry64 *dirent, unsigned int count) override;
         int64_t seek(int64_t offset, unsigned int whence) override;
         [[nodiscard]] bool is_directory() const override { return true; }
         void close() override;
