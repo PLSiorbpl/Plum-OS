@@ -66,7 +66,6 @@ namespace fs {
 
         int64_t read(void *buffer, size_t size) override;
         int64_t write(const void *buffer, size_t size) override;
-        int64_t seek(int64_t offset, unsigned int whence) override;
         [[nodiscard]] int64_t size() const override { return file.file_size; }
         [[nodiscard]] bool is_directory() const override { return false; }
         int Stat(stat *info) const override;
@@ -90,7 +89,6 @@ namespace fs {
         FAT32Dir(FAT32FileSystem *filesystem, const FAT32::file_entry &file, uint64_t directory_entry_offset, uint64_t directory_entry_lba);
 
         int getdents64(DirectoryEntry64 *dirent, unsigned int count) override;
-        int64_t seek(int64_t offset, unsigned int whence) override;
         [[nodiscard]] bool is_directory() const override { return true; }
         void close() override;
     };
