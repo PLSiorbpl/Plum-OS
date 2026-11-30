@@ -49,7 +49,7 @@ namespace vfs {
 
                 return position = base + offset;
             }
-            virtual int truncate(uint64_t lenght) { return -1; }
+            virtual int truncate(uint64_t length) { return -1; }
             [[nodiscard]] virtual int64_t size() const { return -1; }
             [[nodiscard]] virtual bool is_directory() const { return false; }
             virtual int Stat(stat* info) const { return -1; }

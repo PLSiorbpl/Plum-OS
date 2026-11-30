@@ -167,6 +167,13 @@ namespace fs::ext2 {
             Ext2File* get_file(u32 ino);
             void evict(u32 ino) { cache.erase(ino); }
 
+            void alloc_block(u32 block);
+            void free_block(u32 block);
+
+            void flush_metadata();
+
+            void truncate_inode(Inode& inode, u64 old_size, u64 length);
+
             [[nodiscard]] partition::gpt_partition get_partition() const { return partition; }
             [[nodiscard]] u64 get_size() const { return superblock->block_count * block_size; }
 
@@ -175,7 +182,10 @@ namespace fs::ext2 {
             bool locate_gdt();
 
             bool read_block(u64 block, void* buffer, u32 count = 0);
+            bool write_block(u64 block, void* buffer, u32 count = 0);
             void resolve_block(u32 block, u8 depth, u8* buffer, u64& pos, u64 size);
+            bool truncate_block(u32 block, u8 depth, u64 start, u64 keep, u32& freed);
+            u32 logical_to_physical(const Inode& inode, u64 logical);
 
             drivers::ahci::ahci_device* device = nullptr;
             partition::partition_manager part_manager;
@@ -216,7 +226,7 @@ namespace fs::ext2 {
             }
             [[nodiscard]] bool is_directory() const override { return file().inode.mode.type == InodeType::Directory; }
             //int Stat(stat *info) const override;
-            //int truncate(uint64_t lenght) override;
+            int truncate(uint64_t length) override;
             void close() override;
         private:
             [[nodiscard]] Ext2File& file() const { return *static_cast<Ext2File*>(object); }
