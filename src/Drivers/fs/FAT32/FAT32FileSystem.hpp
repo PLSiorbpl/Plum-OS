@@ -17,8 +17,10 @@ namespace fs {
         uint64_t root_lba = 0;
         uint64_t data_sectors = 0;
         uint64_t max_cluster = 0;
+        std::vector<uint8_t *> cluster_cache;
 
         std::vector<std::unique_ptr<vfs::OpenFile>> files;
+        bool cache_clusters();
 
     public:
         bool mount(drivers::ahci::ahci_device &dev, const FAT32::fat_info& part);
@@ -29,7 +31,7 @@ namespace fs {
         bool initialize_directory(FAT32::file_entry *entry, uint64_t *lba, uint64_t parent_cluster);
 
         bool get_next_cluster(uint64_t cluster, uint64_t *next) const;
-        bool find_free_cluster(uint64_t *cluster) const;
+        bool find_free_cluster(uint64_t *cluster);
         bool set_cluster(uint64_t cluster, uint32_t value) const;
         [[nodiscard]] uint64_t calculate_lba(const uint32_t cluster) const {
             return cluster >= 2 ? fat.data_start + static_cast<uint64_t>(cluster - 2) * fat.bpb.sectors_per_cluster : 0;

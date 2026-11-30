@@ -13,6 +13,10 @@ namespace fs {
         root_lba = calculate_lba(root_cluster);
         data_sectors = fat.bpb.total_sectors - fat.bpb.rsvd_sector_count - (fat.bpb.num_of_FATs * fat.bpb.ebpb.sectors_per_FAT);
         max_cluster = (data_sectors/fat.bpb.sectors_per_cluster) + 1;
+        cluster_cache.resize(fat.bpb.ebpb.sectors_per_FAT);
+        for (auto &c : cluster_cache)
+            c = nullptr;
+        cache_clusters();
 
         return true;
     }
@@ -438,24 +442,18 @@ namespace fs {
     }
 
     bool FAT32FileSystem::get_next_cluster(const uint64_t cluster, uint64_t *next) const {
-        if (!next || !device || fat.bpb.bytes_per_sector == 0 || cluster < 2 || cluster > max_cluster)
+        if (!next  || fat.bpb.bytes_per_sector == 0 || cluster < 2 || cluster > max_cluster)
             return false;
 
-        const bool mirroring_disabled = fat.bpb.ebpb.flags & 0x80;
-        const uint64_t active_fat = mirroring_disabled ? (fat.bpb.ebpb.flags & 0x0F) : 0;
-        if (active_fat >= fat.bpb.num_of_FATs)
-            return false;
+        const uint64_t fat_offset = cluster * sizeof(uint32_t);
+        const uint64_t sector_index = fat_offset / fat.bpb.bytes_per_sector;
+        const uint64_t entry_offset = fat_offset % fat.bpb.bytes_per_sector;
 
-        const uint64_t fat_start_lba = fat.gpt_partition.starting_lba + fat.bpb.rsvd_sector_count + active_fat * fat.bpb.ebpb.sectors_per_FAT;
-        const uint64_t fat_offset = cluster * 4;
-        const uint64_t fat_sector = fat_start_lba + fat_offset / fat.bpb.bytes_per_sector;
-        const uint32_t entry_offset = fat_offset % fat.bpb.bytes_per_sector;
+        if (sector_index >= fat.bpb.ebpb.sectors_per_FAT || !cluster_cache[sector_index])
+            return false;
 
         uint32_t value;
-        if (!device->read_bytes(fat_sector, entry_offset, sizeof(uint32_t), reinterpret_cast<uint16_t *>(&value))) {
-            log::error("[ FAT32 ] Read failed: sector=%l offset=%l size=%uB", fat_sector, entry_offset, sizeof(uint32_t));
-            return false;
-        }
+        memcpy(&value, cluster_cache[sector_index] + entry_offset, sizeof(uint32_t));
 
         value &= 0x0FFFFFFF;
 
@@ -471,8 +469,8 @@ namespace fs {
         return true;
     }
 
-    bool FAT32FileSystem::find_free_cluster(uint64_t *cluster) const {
-        if (!cluster || !device || fat.bpb.bytes_per_sector == 0)
+    bool FAT32FileSystem::cache_clusters() {
+        if (!device || fat.bpb.bytes_per_sector == 0)
             return false;
 
         const bool mirroring_disabled = fat.bpb.ebpb.flags & 0x80;
@@ -482,37 +480,56 @@ namespace fs {
 
         const uint64_t fat_start_lba = fat.gpt_partition.starting_lba + fat.bpb.rsvd_sector_count + active_fat * fat.bpb.ebpb.sectors_per_FAT;
 
-        const auto sector = static_cast<uint16_t *>(heap::malloc(fat.bpb.bytes_per_sector));
-        if (!sector)
+        for (uint64_t sector_index = 0; sector_index < fat.bpb.ebpb.sectors_per_FAT; sector_index++) {
+            if (cluster_cache[sector_index]) continue;
+
+            cluster_cache[sector_index] = static_cast<uint8_t *>(heap::malloc(fat.bpb.bytes_per_sector));
+            if (!cluster_cache[sector_index])
+                return false;
+
+            if (!device->read(fat_start_lba + sector_index, 1, reinterpret_cast<uint16_t *>(cluster_cache[sector_index]))) {
+                heap::free(cluster_cache[sector_index]);
+                cluster_cache[sector_index] = nullptr;
+                log::error("[ FAT32 ] Read failed: sector=%l", fat_start_lba + sector_index);
+                return false;
+            }
+        }
+        return true;
+    }
+
+    bool FAT32FileSystem::find_free_cluster(uint64_t *cluster) {
+        if (!cluster || !device || fat.bpb.bytes_per_sector == 0)
+            return false;
+
+        const uint64_t entries_per_sector = fat.bpb.bytes_per_sector / sizeof(uint32_t);
+        if (entries_per_sector == 0)
             return false;
 
         for (uint64_t sector_index = 0; sector_index < fat.bpb.ebpb.sectors_per_FAT; sector_index++) {
-            if (!device->read(fat_start_lba + sector_index, 1, sector)) {
-                heap::free(sector);
-                log::error("[ FAT32 ] Read failed: sector=%l size=%uB", fat_start_lba + sector_index, fat.bpb.bytes_per_sector);
-                return false;
+            if (!cluster_cache[sector_index]) {
+                cache_clusters();
+                if (!cluster_cache[sector_index])
+                    return false;
             }
 
-            uint32_t value;
-            for (int i = 0; i < fat.bpb.bytes_per_sector / sizeof(uint32_t); i++) {
-                const uint32_t cluster_index = sector_index * (fat.bpb.bytes_per_sector / sizeof(uint32_t)) + i;
+            const auto *sector = reinterpret_cast<const uint32_t *>(cluster_cache[sector_index]);
+            for (uint64_t i = 0; i < entries_per_sector; i++) {
+                const uint64_t cluster_index = sector_index * entries_per_sector + i;
+
                 if (cluster_index < 2)
                     continue;
-                if (cluster_index >= max_cluster) {
-                    heap::free(sector);
+
+                if (cluster_index >= max_cluster)
                     return false;
-                }
-                memcpy(&value, reinterpret_cast<uint8_t*>(sector) + i * sizeof(uint32_t), sizeof(uint32_t));
-                value &= 0x0FFFFFFF;
-                if (value == 0x0) {
+
+                const uint32_t value = sector[i] & 0x0FFFFFFF;
+
+                if (value == 0) {
                     *cluster = cluster_index;
-                    heap::free(sector);
                     return true;
                 }
             }
         }
-
-        heap::free(sector);
         return false;
     }
 
@@ -533,6 +550,7 @@ namespace fs {
 
         uint64_t fat_start_lba = fat.gpt_partition.starting_lba + fat.bpb.rsvd_sector_count + active_fat * fat.bpb.ebpb.sectors_per_FAT;
         const uint64_t fat_offset = cluster * 4;
+        const uint64_t sector_index = fat_offset / fat.bpb.bytes_per_sector;
         uint64_t fat_sector = fat_start_lba + fat_offset / fat.bpb.bytes_per_sector;
         const uint32_t entry_offset = fat_offset % fat.bpb.bytes_per_sector;
 
@@ -551,6 +569,8 @@ namespace fs {
             log::error("[ FAT32 ] Write failed: sector=%l offset=%l size=%uB", fat_sector, entry_offset, sizeof(uint32_t));
             return false;
         }
+
+        memcpy(cluster_cache[sector_index] + entry_offset, &value, sizeof(uint32_t));
 
         // Write to backups
         bool succes = true;
