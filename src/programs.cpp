@@ -172,7 +172,7 @@ Command commands[] = {
             char buffer[4096];
 
             while (true) {
-                int bytes = sys_getdents64(fd, (DirectoryEntry *)buffer, sizeof(buffer));
+                int bytes = sys_getdents64(fd, (DirectoryEntry64 *)buffer, sizeof(buffer));
 
                 if (bytes < 0) {
                     std::printf("&fls: &cgetdents failed\n");
@@ -183,14 +183,14 @@ Command commands[] = {
 
                 int offset = 0;
                 while (offset < bytes) {
-                    auto* entry = reinterpret_cast<DirectoryEntry*>(buffer + offset);
+                    auto* entry = reinterpret_cast<DirectoryEntry64*>(buffer + offset);
 
-                    if (entry->type == DirectoryEntryType::Directory) {
+                    if (entry->type == DirectoryEntryType64::Directory) {
                         if (std::strcmp(entry->name, ".") == 0 || std::strcmp(entry->name, "..") == 0)
                             std::printf("&d%s\t", std::Output::std_out, entry->name);
                         else
                             std::printf("&9%s\t", std::Output::std_out, entry->name);
-                    } else if (entry->type == DirectoryEntryType::File)
+                    } else if (entry->type == DirectoryEntryType64::File)
                         std::printf("&a%s\t", std::Output::std_out, entry->name);
                     else
                         std::printf("&f%s\t", std::Output::std_out, entry->name);

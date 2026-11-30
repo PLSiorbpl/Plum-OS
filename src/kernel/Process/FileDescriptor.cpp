@@ -69,7 +69,7 @@ namespace vfs {
         return best;
     }
 
-    FileObject* VFS::open(const char *path, const int flags) {
+    OpenFile* VFS::open(const char *path, const int flags) {
         if (!path || path[0] != '/')
             return nullptr;
 

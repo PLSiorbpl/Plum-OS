@@ -1,9 +1,10 @@
 #include "DeviceFilesystem.hpp"
+#include "kernel/Process/FileDescriptor.hpp"
 
 using namespace vfs;
 
 namespace fs {
-    void DeviceFileSystem::close(const FileObject *file) {
+    void DeviceFileSystem::close(const OpenFile* file) {
         if (!file) return;
         for (int i = 0; i < devices.size(); i++) {
             if (devices[i]->device == file) {
@@ -13,7 +14,7 @@ namespace fs {
         }
     }
 
-    bool DeviceFileSystem::register_device(const char *name, FileObject *device) {
+    bool DeviceFileSystem::register_device(const char *name, OpenFile* device) {
         if (!name || !device)
             return false;
 
@@ -29,7 +30,7 @@ namespace fs {
         return true;
     }
 
-    FileObject *DeviceFileSystem::open(const char *path, int flags) {
+    OpenFile* DeviceFileSystem::open(const char* path, int flags) {
         if (!path)
             return nullptr;
 

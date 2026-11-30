@@ -12,10 +12,10 @@ u64 kwrite(const unsigned int fd, const char *buf, const size_t size) {
 
     vfs::OpenFile* file = process->fd_table[fd].file;
 
-    if (!file || !file->object)
+    if (!file)
         return -1;
 
-    return file->object->write(buf, size);
+    return file->write(buf, size);
 }
 
 u64 kread(const unsigned int fd, void *buf, const size_t size) {
@@ -26,28 +26,23 @@ u64 kread(const unsigned int fd, void *buf, const size_t size) {
 
     vfs::OpenFile* file = process->fd_table[fd].file;
 
-    if (!file || !file->object)
+    if (!file)
         return -1;
 
-    return file->object->read(buf, size);
+    return file->read(buf, size);
 }
 
 u64 kopen(const char *path, const int flags, const int mode) {
     auto process = vfs::get_thread();
 
-    vfs::FileObject* object = vfs::vfs.open(path, flags);
-    if (!object)
+    vfs::OpenFile* file = vfs::vfs.open(path, flags);
+    if (!file)
         return -1;
+    file->ref_count++;
 
-    vfs::OpenFile* file = create_open_file(object, flags);
-    if (!file) {
-        object->close();
-        return -1;
-    }
-
-    int fd = alloc_fd(*process, file);
+    int fd = vfs::alloc_fd(*process, file);
     if (fd < 0) {
-        vfs::release_open_file(file);
+        file->close();
         return -1;
     }
 
@@ -62,22 +57,23 @@ u64 kclose(unsigned int fd) {
 
     vfs::OpenFile* file = process->fd_table[fd].file;
 
-    if (!file || !file->object)
+    if (!file)
         return -1;
 
     vfs::release_fd(*process, fd);
-    vfs::release_open_file(file);
+    if (--file->ref_count == 0)
+        file->close();
 
     return 0;
 }
 
 u64 kstat(const char *filename, stat *statbuf) {
-    vfs::FileObject* object = vfs::vfs.open(filename, 0);
-    if (!object)
+    vfs::OpenFile* file = vfs::vfs.open(filename, 0);
+    if (!file)
         return -1;
 
-    const auto ret = object->Stat(statbuf);
-    object->close();
+    const auto ret = file->Stat(statbuf);
+    file->close();
     return ret;
 }
 
@@ -89,19 +85,19 @@ u64 kfstat(unsigned int fd, stat *statbuf) {
 
     const vfs::OpenFile* file = process->fd_table[fd].file;
 
-    if (!file || !file->object)
+    if (!file)
         return -1;
 
-    return file->object->Stat(statbuf);
+    return file->Stat(statbuf);
 }
 
 u64 klstat(const char *filename, stat *statbuf) {
-    vfs::FileObject* object = vfs::vfs.open(filename, 0);
-    if (!object)
+    vfs::OpenFile* file = vfs::vfs.open(filename, 0);
+    if (!file)
         return -1;
 
-    const auto ret = object->Stat(statbuf);
-    object->close();
+    const auto ret = file->Stat(statbuf);
+    file->close();
     return ret;
 }
 
@@ -113,14 +109,14 @@ u64 klseek(const unsigned int fd, const int64_t offset, const unsigned int whenc
 
     vfs::OpenFile* file = process->fd_table[fd].file;
 
-    if (!file || !file->object)
+    if (!file)
         return -1;
 
-    return file->object->seek(offset, whence);
+    return file->seek(offset, whence);
 }
 
 u64 ktruncate(const char *filename, uint64_t lenght) {
-    vfs::FileObject* object = vfs::vfs.open(filename, 0);
+    vfs::OpenFile* object = vfs::vfs.open(filename, 0);
     if (!object)
         return -1;
 
@@ -137,10 +133,10 @@ u64 kftruncate(unsigned int fd, uint64_t lenght) {
 
     vfs::OpenFile* file = process->fd_table[fd].file;
 
-    if (!file || !file->object)
+    if (!file)
         return -1;
 
-    return file->object->truncate(lenght);
+    return file->truncate(lenght);
 }
 
 u64 kdup(unsigned int fd) {
@@ -151,14 +147,14 @@ u64 kdup(unsigned int fd) {
 
     vfs::OpenFile* file = process->fd_table[fd].file;
 
-    if (!file || !file->object)
+    if (!file)
         return -1;
 
     int newfd = alloc_fd(*process, file);
     if (newfd < 0)
         return -1;
     file->ref_count++;
-    process->fd_table[newfd].flags = process->fd_table[fd].flags;;
+    process->fd_table[newfd].flags = process->fd_table[fd].flags;
 
     return newfd;
 }
@@ -174,7 +170,7 @@ u64 kdup2(unsigned int oldfd, unsigned int newfd) {
 
     vfs::OpenFile* file = process->fd_table[oldfd].file;
 
-    if (!file || !file->object)
+    if (!file)
         return -1;
 
     auto &newfile = process->fd_table[newfd];
@@ -192,7 +188,7 @@ u64 kmkdir(const char *pathname, int mode) {
     return vfs::vfs.mkdir(pathname, mode);
 }
 
-u64 kgetdents64(const unsigned int fd, DirectoryEntry *dirent, const unsigned int count) {
+u64 kgetdents64(const unsigned int fd, DirectoryEntry64 *dirent, const unsigned int count) {
     auto process = vfs::get_thread();
 
     if (count == 0)
@@ -205,8 +201,8 @@ u64 kgetdents64(const unsigned int fd, DirectoryEntry *dirent, const unsigned in
 
     vfs::OpenFile* file = process->fd_table[fd].file;
 
-    if (!file || !file->object)
+    if (!file)
         return -1;
 
-    return file->object->getdents64(dirent, count);
+    return file->getdents64(dirent, count);
 }

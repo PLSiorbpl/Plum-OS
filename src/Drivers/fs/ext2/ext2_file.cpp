@@ -3,21 +3,24 @@
 #include "kernel/Process/fs_types.hpp"
 
 namespace fs::ext2 {
-    Ext2File::Ext2File(Ext2& ext2_data, Inode* inode, DirectoryEntry* entry) : inode(inode), ext2_data(ext2_data), position(0), entry(entry) {
-        u64 size = inode->size_bytes_lo;
-        if (inode->mode.type == InodeType::File)
-            size |= static_cast<u64>(inode->size_bytes_hi) << 32;
+    Ext2File::Ext2File(Ext2& ext2_data, const Inode& inode, u32 ino) : FileObject(ext2_data), inode(inode), ino(ino) { }
 
-        this->contents = heap::malloc(size);
-        ext2_data.resolve_inode(*inode, this->contents);
+    Ext2File::~Ext2File() { get_fs().evict(ino); }
+
+    Ext2OpenFile::Ext2OpenFile(Ext2File& file) {
+        object = &file;
+        file.ref_count++;
+        this->contents = heap::malloc(size());
+        file.get_fs().resolve_inode(file.inode, this->contents);
     }
 
-    Ext2File::~Ext2File() {
-        delete inode;
+    Ext2OpenFile::~Ext2OpenFile() {
         heap::free(contents);
+        if (--object->ref_count == 0)
+            delete object;
     }
 
-    int64_t Ext2File::read(void* buffer, size_t size) {
+    int64_t Ext2OpenFile::read(void* buffer, size_t size) {
         if (!buffer || is_directory())
             return -1;
 
@@ -32,7 +35,28 @@ namespace fs::ext2 {
         return size;
     }
 
-    int Ext2File::getdents64(DirectoryEntry* dirent, unsigned int count) {
+    static DirectoryEntryType64 to_dirent_type(DirectoryEntryType type) {
+        switch (type) {
+            case DirectoryEntryType::File:
+                return DirectoryEntryType64::File;
+            case DirectoryEntryType::Directory:
+                return DirectoryEntryType64::Directory;
+            case DirectoryEntryType::CharacterDevice:
+                return DirectoryEntryType64::CharacterDevice;
+            case DirectoryEntryType::BlockDevice:
+                return DirectoryEntryType64::BlockDevice;
+            case DirectoryEntryType::Fifo:
+                return DirectoryEntryType64::Fifo;
+            case DirectoryEntryType::Socket:
+                return DirectoryEntryType64::Socket;
+            case DirectoryEntryType::SymLink:
+                return DirectoryEntryType64::SymLink;
+            default:
+                return DirectoryEntryType64::Unknown;
+        }
+    }
+
+    int Ext2OpenFile::getdents64(DirectoryEntry64* dirent, unsigned int count) {
         if (count == 0)
             return 0;
         if (!is_directory())
@@ -44,13 +68,16 @@ namespace fs::ext2 {
             if (entry->entry_size == 0)
                 break;
             if (entry->inode != 0) {
-                u16 reclen = (offsetof(DirectoryEntry, name) + entry->name_length + 1 + 7) & ~7;
+                u16 reclen = (offsetof(DirectoryEntry64, name) + entry->name_length + 1 + 7) & ~7;
                 if (offset + reclen > count)
                     break;
 
-                auto* current = reinterpret_cast<DirectoryEntry*>(reinterpret_cast<u8*>(dirent) + offset);
-                memcpy(current, entry, offsetof(DirectoryEntry, name) + entry->name_length);
+                auto* current = reinterpret_cast<DirectoryEntry64*>(reinterpret_cast<u8*>(dirent) + offset);
+                current->inode = entry->inode;
+                current->offset = position + entry->entry_size;
                 current->entry_size = reclen;
+                current->type = to_dirent_type(entry->type);
+                memcpy(current->name, entry->name, entry->name_length);
                 current->name[entry->name_length] = '\0';
                 offset += reclen;
             }
@@ -59,5 +86,9 @@ namespace fs::ext2 {
         }
 
         return offset;
+    }
+
+    void Ext2OpenFile::close() {
+        delete this;
     }
 };

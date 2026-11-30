@@ -3,6 +3,8 @@
 #include "Drivers/fs/partition/gpt_partition.h"
 #include "Drivers/fs/partition/partition_manager.h"
 #include "kernel/Process/FileDescriptor.hpp"
+#include "kernel/Process/fs_types.hpp"
+#include "std/hash_map.hpp"
 #include "std/types.hpp"
 
 namespace fs::ext2 {
@@ -130,6 +132,27 @@ namespace fs::ext2 {
         u8 os_specific_2[12];
     } __attribute__((packed));
 
+    enum class DirectoryEntryType : u8 {
+        Unknown = 0,
+        File = 1,
+        Directory = 2,
+        CharacterDevice = 3,
+        BlockDevice = 4,
+        Fifo = 5,
+        Socket = 6,
+        SymLink = 7,
+    };
+
+    struct DirectoryEntry {
+        u32 inode;
+        u16 entry_size;
+        u8 name_length;
+        DirectoryEntryType type;
+        char name[];
+    } __attribute__((packed));
+
+    class Ext2File;
+
     class Ext2 : public vfs::FileSystem {
         public:
             void init(drivers::ahci::ahci_device& dev);
@@ -139,7 +162,10 @@ namespace fs::ext2 {
             void write_inode(u64 num, Inode& inode);
             void resolve_inode(Inode& inode, void* buffer);
 
-            vfs::FileObject* open(const char *path, int flags) override;
+            vfs::OpenFile* open(const char *path, int flags) override;
+
+            Ext2File* get_file(u32 ino);
+            void evict(u32 ino) { cache.erase(ino); }
 
             [[nodiscard]] partition::gpt_partition get_partition() const { return partition; }
             [[nodiscard]] u64 get_size() const { return superblock->block_count * block_size; }
@@ -159,27 +185,43 @@ namespace fs::ext2 {
             GroupDescriptor* block_group_descriptor_table = nullptr;
             u32 block_size = 0;
             u32 num_groups = 0;
+
+            std::hash_map<u32, Ext2File*> cache;
     };
 
     class Ext2File : public vfs::FileObject {
         public:
-            Ext2File(Ext2& ext2_data, Inode* inode, DirectoryEntry* entry);
+            Ext2File(Ext2& ext2_data, const Inode& inode, u32 ino);
             ~Ext2File() override;
 
+            [[nodiscard]] Ext2& get_fs() const { return static_cast<Ext2&>(fs); }
+
+            Inode inode;
+            u32 ino;
+    };
+
+    class Ext2OpenFile : public vfs::OpenFile {
+        public:
+            Ext2OpenFile(Ext2File& file);
+            ~Ext2OpenFile() override;
+
             int64_t read(void* buffer, size_t size) override;
-            int getdents64(DirectoryEntry* dirent, unsigned int count) override;
+            int getdents64(DirectoryEntry64* dirent, unsigned int count) override;
             //int64_t write(const void *buffer, size_t size) override;
             //int64_t seek(int64_t offset, unsigned int whence) override;
-            [[nodiscard]] int64_t size() const override { return inode->size_bytes_lo | static_cast<u64>(inode->size_bytes_hi) << 32; }
-            [[nodiscard]] bool is_directory() const override { return inode->mode.type == InodeType::Directory; }
+            [[nodiscard]] int64_t size() const override {
+                u64 s = file().inode.size_bytes_lo;
+                if (!is_directory())
+                    s |= static_cast<u64>(file().inode.size_bytes_hi) << 32;
+                return s;
+            }
+            [[nodiscard]] bool is_directory() const override { return file().inode.mode.type == InodeType::Directory; }
             //int Stat(stat *info) const override;
             //int truncate(uint64_t lenght) override;
-            //void close() override;
+            void close() override;
         private:
-            Inode* inode;
+            [[nodiscard]] Ext2File& file() const { return *static_cast<Ext2File*>(object); }
+
             void* contents;
-            Ext2& ext2_data;
-            u64 position;
-            DirectoryEntry* entry;
     };
 }

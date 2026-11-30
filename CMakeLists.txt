@@ -176,7 +176,7 @@ add_custom_target(run
 		"if [ ! -f '${FAT32_IMG}' ]; then sudo bash '${CMAKE_SOURCE_DIR}/scripts/Make_disk.sh'; fi"
 
 		COMMAND bash -c
-		"ip link show tap0 >/dev/null 2>&1 || bash ${CMAKE_SOURCE_DIR}/scripts/setup-TAP.sh"
+		"ip link show tap0 >/dev/null 2>&1 || bash '${CMAKE_SOURCE_DIR}/scripts/setup-TAP.sh'"
 
         COMMAND qemu-system-x86_64 ${QEMU_FLAGS}
         DEPENDS Kernel build

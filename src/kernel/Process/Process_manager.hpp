@@ -30,8 +30,6 @@ namespace vfs {
 
     int alloc_fd(Thread& process, OpenFile* file);
     int release_fd(Thread& process, unsigned int fd);
-    OpenFile* create_open_file(FileObject* object, uint32_t flags);
-    void release_open_file(OpenFile* file);
 
     extern int current_thread;
     extern "C" uint64_t current_kernel_stack;
