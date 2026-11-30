@@ -206,8 +206,10 @@ namespace fs {
                     return copied > 0 ? static_cast<int64_t>(copied) : -1;
                 }
 
-                if (next == 0)
+                if (next == 0) {
+                    heap::free(temp);
                     return -1;
+                }
 
                 cluster = next;
             }

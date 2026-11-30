@@ -5,30 +5,6 @@
 #include "std/printf.hpp"
 
 namespace AI {
-    void NeuralNetwork::Initialize(const int Input) {
-        input = Input;
-    }
-
-    void NeuralNetwork::Add_layer(const int Output, const ActivationType activation) {
-        int in = input;
-        if (!layers.empty()) in = layers.back().out;
-        layers.push_back(Layer{});
-        layers.back().initialize(in, Output, activation);
-    }
-
-    const std::vector<float> *NeuralNetwork::Predict(const std::vector<float> &Input) {
-        if (layers.empty()) return nullptr;
-        if (Input.size() != input) return nullptr;
-
-        layers[0].forward(Input);
-
-        for (int l = 1; l < layers.size(); l++) {
-            layers[l].forward(layers[l-1].values);
-        }
-
-        return &layers.back().values;
-    }
-
     void Layer::initialize(int in_neurons, int out_neurons, ActivationType activation_func) {
         in = in_neurons; out = out_neurons;
         activation = activation_func;
@@ -36,6 +12,7 @@ namespace AI {
         biases.resize(out);
         values.resize(out);
         pre_values.resize(out);
+        deltas.resize(out);
 
         std::random rng(67);
 
@@ -76,6 +53,35 @@ namespace AI {
         }
     }
 
+    void Layer::backpropagate(const Layer &next) {
+        for (int j = 0; j < out; j++) {
+            const float z = pre_values[j];
+            auto &delta = deltas[j];
+            float d = 0;
+
+            for (int k = 0; k < next.out; k++) {
+                const auto weight = next.weights[k * out + j];
+                d += weight * next.deltas[k];
+            }
+            delta = applyActivationDerivative(z, activation) * d;
+        }
+    }
+
+    void Layer::Optimize(const std::vector<float> &input, const float learning_rate) {
+        if (input.size() != in)
+            return;
+
+        for (int j = 0; j < out; j++) {
+            const float delta = deltas[j];
+            biases[j] -= learning_rate * delta;
+
+            for (int i = 0; i < in; i++) {
+                auto &weight = weights[j * in + i];
+                weight -= learning_rate * delta * input[i];
+            }
+        }
+    }
+
     float Layer::applyActivation(const float val, const ActivationType act) {
         switch (act) {
             case ActivationType::None: return val;
@@ -85,6 +91,23 @@ namespace AI {
             case ActivationType::Tanh: return (std::exp(val)-std::exp(-val))/(std::exp(val)+std::exp(-val));
             default:
                 return val;
+        }
+    }
+
+    float Layer::applyActivationDerivative(const float val, const ActivationType act) {
+        switch (act) {
+            case ActivationType::None: return 1.0f;
+            case ActivationType::ReLU: return val > 0.0f ? 1.0f : 0.0f;
+            case ActivationType::Sigmoid: {
+                const float s = 1.0f / (1.0f + std::exp(-val));
+                return s * (1.0f - s);
+            }
+            case ActivationType::Tanh: {
+                const float t = (std::exp(val) - std::exp(-val)) / (std::exp(val) + std::exp(-val));
+                return 1.0f - t * t;
+            }
+            case ActivationType::Softmax: return 1.0f;
+            default: return 1.0f;
         }
     }
 

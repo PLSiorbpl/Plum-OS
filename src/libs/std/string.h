@@ -155,16 +155,16 @@ namespace std {
              iters++;
          }
 
-         switch (iters) {
-             case 0: return "K";
-             case 1: return "M";
-             case 2: return "B";
-             case 3: return "T";
-             case 4: return "Q";
-             case 5: return "Qi";
-             case 6: return "SX";
-             default: return "";
-         }
+        switch (iters) {
+            case 0: return "";
+            case 1: return "K";
+            case 2: return "M";
+            case 3: return "B";
+            case 4: return "T";
+            case 5: return "Q";
+            case 6: return "Qi";
+            default: return "";
+        }
      }
 
     template<typename T>

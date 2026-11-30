@@ -25,7 +25,10 @@ namespace AI {
         const float w = 1.0f / In->varyings[0];
         const vec2 uv = {In->varyings[1]*w, In->varyings[2]*w};
 
-        out->color = texture2_d.geti8(uv.x, uv.y);
+        if (uv.x < 2.0f)
+            out->color = texture_image.geti8(uv.x, uv.y);
+        else
+            out->color = texture_out.geti8(uv.x-2.0f, uv.y-2.0f);
         return true;
     }
 }
