@@ -208,7 +208,6 @@ namespace fs::ext2 {
             int64_t read(void* buffer, size_t size) override;
             int getdents64(DirectoryEntry64* dirent, unsigned int count) override;
             //int64_t write(const void *buffer, size_t size) override;
-            //int64_t seek(int64_t offset, unsigned int whence) override;
             [[nodiscard]] int64_t size() const override {
                 u64 s = file().inode.size_bytes_lo;
                 if (!is_directory())

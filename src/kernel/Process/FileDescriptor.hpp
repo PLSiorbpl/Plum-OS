@@ -2,6 +2,7 @@
 #include "std/types.hpp"
 #include "std/vector.hpp"
 #include "fs_types.hpp"
+#include <cerrno>
 
 namespace vfs {
     class FileSystem;
@@ -23,7 +24,31 @@ namespace vfs {
 
             virtual int64_t read(void* buffer, size_t size) { return -1; }
             virtual int64_t write(const void* buffer, size_t size) { return -1; }
-            virtual int64_t seek(int64_t offset, unsigned int whence) { return -1; }
+            int64_t seek(int64_t offset, unsigned int whence) {
+                i64 base = 0;
+                switch (whence) {
+                    case SEEK_SET:
+                        base = 0;
+                        break;
+                    case SEEK_CUR:
+                        base = position;
+                        break;
+                    case SEEK_END:
+                        base = size();
+                        if (base < 0)
+                            return -1;
+                        break;
+                    default:
+                        return -EINVAL;
+                        break;
+                }
+
+                if (offset > 0 && base > INT64_MAX - offset) return -1;
+                if (offset < 0 && base < INT64_MIN - offset)  return -1;
+                if (base + offset < 0) return -1;
+
+                return position = base + offset;
+            }
             virtual int truncate(uint64_t lenght) { return -1; }
             [[nodiscard]] virtual int64_t size() const { return -1; }
             [[nodiscard]] virtual bool is_directory() const { return false; }

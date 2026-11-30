@@ -229,50 +229,6 @@ namespace fs {
         return 0;
     }
 
-    int64_t FAT32File::seek(const int64_t offset, unsigned int whence) {
-        if (!filesystem)
-            return -1;
-
-        int64_t base = 0;
-
-        switch (whence) {
-            case SEEK_SET:
-                base = 0;
-                break;
-
-            case SEEK_CUR:
-                if (position > INT64_MAX)
-                    return -1;
-
-                base = static_cast<int64_t>(position);
-                break;
-
-            case SEEK_END:
-                if (file.file_size > INT64_MAX)
-                    return -1;
-
-                base = static_cast<int64_t>(file.file_size);
-                break;
-
-            default:
-                return -1;
-        }
-
-        if (offset > 0 && base > INT64_MAX - offset)
-            return -1;
-        if (offset < 0 && base < INT64_MIN - offset)
-            return -1;
-        const int64_t new_position = base + offset;
-
-        if (new_position < 0 ||
-        static_cast<uint64_t>(new_position) > file.file_size)
-            return -1;
-
-        position = static_cast<uint64_t>(new_position);
-
-        return new_position;
-    }
-
     int FAT32File::truncate(const uint64_t lenght) {
         if (!filesystem || !filesystem->get_dev())
             return -1;
@@ -403,50 +359,6 @@ namespace fs {
 
         heap::free(entry);
         return used_bytes;
-    }
-
-    int64_t FAT32Dir::seek(const int64_t offset, unsigned int whence) {
-        if (!filesystem)
-            return -1;
-
-        int64_t base = 0;
-
-        switch (whence) {
-            case SEEK_SET:
-                base = 0;
-                break;
-
-            case SEEK_CUR:
-                if (position > INT64_MAX)
-                    return -1;
-
-                base = static_cast<int64_t>(position);
-                break;
-
-            case SEEK_END:
-                if (file.file_size > INT64_MAX)
-                    return -1;
-
-                base = static_cast<int64_t>(cluster_size/sizeof(FAT32::file_entry));
-                break;
-
-            default:
-                return -1;
-        }
-
-        if (offset > 0 && base > INT64_MAX - offset)
-            return -1;
-        if (offset < 0 && base < INT64_MIN - offset)
-            return -1;
-        const int64_t new_position = base + offset;
-
-        if (new_position < 0 ||
-        static_cast<uint64_t>(new_position) > cluster_size/sizeof(FAT32::file_entry))
-            return -1;
-
-        position = static_cast<uint64_t>(new_position);
-
-        return new_position;
     }
 
     void FAT32Dir::close() {
