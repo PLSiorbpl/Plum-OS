@@ -208,6 +208,7 @@ namespace fs {
 
                 if (next == 0) {
                     heap::free(temp);
+                    position += copied;
                     return -1;
                 }
 

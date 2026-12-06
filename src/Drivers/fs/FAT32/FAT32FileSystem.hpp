@@ -54,7 +54,6 @@ namespace fs {
         FAT32::file_entry file = {};
         uint64_t first_cluster;
         uint64_t start_lba = 0;
-        uint64_t position = 0;
         uint64_t cluster_size = 0;
         uint64_t directory_entry_offset;
         uint64_t directory_entry_lba;
@@ -78,7 +77,6 @@ namespace fs {
         FAT32::file_entry file = {};
         uint64_t first_cluster;
         uint64_t start_lba = 0;
-        uint64_t position = 0;
         uint64_t cluster_size = 0;
         uint64_t directory_entry_offset;
         uint64_t directory_entry_lba;

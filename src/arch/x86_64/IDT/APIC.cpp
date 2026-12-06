@@ -37,7 +37,7 @@ namespace apic {
 
         const uint64_t apic_addr = apic_base & 0xFFFFF000;
         u64 apic_virtual_address = to_virtual(apic_addr);
-        Paging::MapMemory(Paging::kernel_space, apic_virtual_address, apic_addr, 0x1000, Paging::Profile::MMIO);
+        Paging::MapMemory(&Paging::kernel_space, apic_virtual_address, apic_addr, 0x1000, Paging::Profile::MMIO);
         apic = reinterpret_cast<volatile uint32_t*>(apic_virtual_address);
 
         constexpr uint32_t APIC_ENABLE = 1 << 8;
@@ -76,7 +76,7 @@ namespace apic {
         phys_regs = ioapic_entry->address;
         virt_address = to_virtual(phys_regs);
         global_intr_base = static_cast<u8>(ioapic_entry->gsi_base);
-        Paging::MapMemory(Paging::kernel_space, virt_address, phys_regs, 0x1000, Paging::Profile::MMIO);
+        Paging::MapMemory(&Paging::kernel_space, virt_address, phys_regs, 0x1000, Paging::Profile::MMIO);
 
         id_register id_reg { .raw = read(ID_REGISTER) };
         if (id_reg.id != ioapic_entry->id) {

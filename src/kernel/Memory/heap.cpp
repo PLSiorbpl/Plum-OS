@@ -1,5 +1,8 @@
 #include "heap.hpp"
 
+#include "mem_helper.h"
+#include "PMM.hpp"
+#include "kernel/Paging.hpp"
 #include "kernel/Sleep.hpp"
 #include "kernel/system.hpp"
 #include "std/printf.hpp"
@@ -10,15 +13,24 @@ namespace heap {
     uint64_t heap_start;
     uint64_t heap_end;
 
-    void heap_init(const uint64_t size, u64 heap_addr) {
-        heap_head = reinterpret_cast<Block*>(heap_addr);
-        heap_head->size = size - sizeof(Block);
+    void heap_init(const uint64_t size) {
+        const uint64_t aligned_size = ALIGN_UP(size, PAGE_SIZE);
+        const uint64_t page_count = aligned_size / PAGE_SIZE;
+
+        const uint64_t heap_phys = PMM::allocate_pages(page_count);
+        if (!heap_phys)
+            return;
+
+        heap_head = reinterpret_cast<Block*>(to_virtual(heap_phys));
+        heap_head->size = aligned_size - sizeof(Block);
         heap_head->free = true;
         heap_head->next = nullptr;
         heap_head->prev = nullptr;
 
-        heap_start = reinterpret_cast<uint64_t>(reinterpret_cast<void*>(heap_addr));
+        heap_start = reinterpret_cast<uint64_t>(reinterpret_cast<void*>(to_virtual(heap_phys)));
         heap_end = heap_start + size;
+
+        Paging::MapMemory(&Paging::kernel_space, to_virtual(heap_phys), heap_phys, aligned_size, Paging::Profile::UserData);
     }
 
     // Block allocator

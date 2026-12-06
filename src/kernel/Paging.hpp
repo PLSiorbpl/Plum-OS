@@ -14,7 +14,7 @@ namespace Paging {
         uint64_t physical_address;
     };
 
-    extern AddressSpace *kernel_space;
+    extern AddressSpace kernel_space;
     extern AddressSpace *process_space;
 
     uint64_t alloc_page();

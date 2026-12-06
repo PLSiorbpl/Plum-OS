@@ -25,6 +25,7 @@
 #include "uacpi/uacpi.h"
 #include "Drivers/fs/FAT32/fat32.hpp"
 #include "kernel/Process/Process_manager.hpp"
+#include "Memory/PMM.hpp"
 
 extern u64 kernel_address_vert;
 extern u64 kernel_address_phys;
@@ -40,17 +41,17 @@ namespace systemPL {
     apic::IOAPIC ioapic;
     fs::ext2::Ext2 ext2;
 
-    void Init(framebuffer::framebuffer_info framebuffer_info, u64 heap_addr) {
+    void Init(framebuffer::framebuffer_info framebuffer_info) {
         init_tss();
 
-        // Heap Initialization
-        heap::heap_init(1024*1024*256, heap_addr);
+        // Page memory manager
+        PMM::initialize(memmap_request.response);
+        const u64 kernel_size = reinterpret_cast<u64>(&Linker::__kernel_end) - reinterpret_cast<u64>(&Linker::__kernel_start);
+        PMM::reserve(kernel_address_phys, kernel_size);
 
+        // Initialize Paging
         Paging::Init();
-        Paging::MapMemory(Paging::kernel_space, heap_addr, to_physical(heap_addr), 1024*1024*256, Paging::Profile::UserData);
-
-        u64 kernel_size = reinterpret_cast<u64>(&Linker::__kernel_end) - reinterpret_cast<u64>(&Linker::__kernel_start);
-        Paging::MapMemory(Paging::kernel_space, kernel_address_vert, kernel_address_phys, kernel_size, Paging::Profile::UserCode | Paging::Writable);
+        Paging::MapMemory(&Paging::kernel_space, kernel_address_vert, kernel_address_phys, kernel_size, Paging::Profile::UserCode | Paging::Writable);
 
         // Map HHDM
         for (u64 i = 0; i < memmap_request.response->entry_count; i++) {
@@ -61,14 +62,17 @@ namespace systemPL {
                 case LIMINE_MEMMAP_ACPI_RECLAIMABLE:
                 case LIMINE_MEMMAP_ACPI_NVS:
                 //case LIMINE_MEMMAP_FRAMEBUFFER:
-                    Paging::MapMemory(Paging::kernel_space, hhdm_offset + entry->base, entry->base, entry->length, Paging::Profile::UserData);
+                    Paging::MapMemory(&Paging::kernel_space, hhdm_offset + entry->base, entry->base, entry->length, Paging::Profile::UserData);
                     break;
                 default:
                     break;
             }
         }
 
-        Paging::ActivateAddressSpace(Paging::kernel_space);
+        Paging::ActivateAddressSpace(&Paging::kernel_space);
+
+        // Heap Initialization
+        heap::heap_init(1024*1024*256);
 
         fb.init(framebuffer_info);
 

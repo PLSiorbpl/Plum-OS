@@ -30,7 +30,7 @@ namespace framebuffer {
 
         front_buffer = static_cast<u32*>(framebuffer.base);
         back_buffer = static_cast<u32*>(heap::malloc(info.size));
-        Paging::MapMemory(Paging::kernel_space,
+        Paging::MapMemory(&Paging::kernel_space,
             reinterpret_cast<u64>(framebuffer.base),
             to_physical(reinterpret_cast<u64>(framebuffer.base)),
             framebuffer.size,

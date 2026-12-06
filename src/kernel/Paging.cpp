@@ -1,15 +1,15 @@
 #include "Paging.hpp"
 
-#include "Memory/heap.hpp"
 #include "std/types.hpp"
 #include "Memory/mem_helper.h"
 #include <memory.hpp>
+#include "Memory/PMM.hpp"
 
 extern u64 kernel_address_vert;
 extern u64 kernel_address_phys;
 
 namespace Paging {
-    AddressSpace *kernel_space = nullptr;
+    AddressSpace kernel_space = {};
     AddressSpace *process_space = nullptr;
 
     AddressSpace *CreateAddressSpace() {
@@ -27,21 +27,20 @@ namespace Paging {
 
         address_space->pml4 = reinterpret_cast<PageTable *>(to_virtual(address_space->physical_address));
 
-        if (!kernel_space) return address_space;
-
         for (uint64_t i = 256; i < 512; i++) {
-            address_space->pml4->entries[i] = kernel_space->pml4->entries[i];
+            address_space->pml4->entries[i] = kernel_space.pml4->entries[i];
         }
 
         return address_space;
     }
 
     void Init() {
-        kernel_space = CreateAddressSpace();
+        kernel_space.physical_address = alloc_page();
+        kernel_space.pml4 = reinterpret_cast<PageTable *>(to_virtual(kernel_space.physical_address));
     }
 
     uint64_t alloc_page() {
-        const auto virt = reinterpret_cast<uint64_t>(heap::malloc_align(4096, 4096));
+        const uint64_t virt = to_virtual(PMM::allocate_page());
         memset(reinterpret_cast<void*>(virt), 0, 4096);
         return to_physical(virt);
     }

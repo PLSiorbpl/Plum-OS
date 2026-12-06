@@ -25,7 +25,7 @@ namespace vfs {
             virtual int64_t read(void* buffer, size_t size) { return -1; }
             virtual int64_t write(const void* buffer, size_t size) { return -1; }
             int64_t seek(int64_t offset, unsigned int whence) {
-                i64 base = 0;
+                i64 base;
                 switch (whence) {
                     case SEEK_SET:
                         base = 0;
@@ -40,7 +40,6 @@ namespace vfs {
                         break;
                     default:
                         return -EINVAL;
-                        break;
                 }
 
                 if (offset > 0 && base > INT64_MAX - offset) return -1;

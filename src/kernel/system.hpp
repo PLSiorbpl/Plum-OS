@@ -26,5 +26,5 @@ namespace systemPL {
     extern apic::IOAPIC ioapic;
     extern fs::ext2::Ext2 ext2;
 
-    void Init(framebuffer::framebuffer_info framebuffer_info, u64 heap_addr);
+    void Init(framebuffer::framebuffer_info framebuffer_info);
 }

@@ -74,24 +74,10 @@ extern "C" void kernel_main() {
     };
 
     auto* memmap = memmap_request.response;
-    uint64_t heap_addr = 0;
-    uint64_t heap_size = 8 * 1024 * 1024; // 8MB
-
-    for (uint64_t i = 0; i < memmap->entry_count; i++) {
-        auto* entry = memmap->entries[i];
-        if (entry->type == LIMINE_MEMMAP_USABLE && entry->length >= heap_size) {
-            heap_addr = entry->base + hhdm_request.response->offset;
-            break;
-        }
-    }
-
-    if (!heap_addr)
-        for(;;) __asm__("hlt");
-
 
     hhdm_offset = hhdm_request.response->offset;
     kernel_address_phys = kernel_address_request.response->physical_base;
     kernel_address_vert = kernel_address_request.response->virtual_base;
 
-    systemPL::Init(fb_info, heap_addr);
+    systemPL::Init(fb_info);
 }

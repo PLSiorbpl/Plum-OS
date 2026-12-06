@@ -9,7 +9,7 @@
 
 namespace USB {
     uintptr_t xhci_map_mmio(const uint64_t pci_bar_address, const uint32_t bar_size) {
-        Paging::MapMemory(Paging::kernel_space, pci_bar_address, pci_bar_address, bar_size, Paging::Profile::MMIO);
+        Paging::MapMemory(&Paging::kernel_space, pci_bar_address, pci_bar_address, bar_size, Paging::Profile::MMIO);
         return pci_bar_address;
     }
 
