@@ -20,6 +20,167 @@ namespace fs::ext2 {
         return file;
     }
 
+    void Ext2::alloc_block(u32 block) {
+
+    }
+
+    void Ext2::free_block(u32 block) {
+        if (block == 0)
+            return;
+        u32 rel = block - superblock->starting_block;
+        u32 group = rel / superblock->blocks_per_group;
+        u32 bit = rel % superblock->blocks_per_group;
+        auto& gd  = block_group_descriptor_table[group];
+
+        auto* bitmap = new u8[block_size];
+        if (!read_block(gd.block_usage_map_block_addr, bitmap)) {
+            delete[] bitmap;
+            return;
+        }
+
+        if (bitmap[bit / 8] & (1 << (bit % 8))) {
+            bitmap[bit / 8] &= ~(1 << (bit % 8));
+            write_block(gd.block_usage_map_block_addr, bitmap);
+            gd.unallocated_blocks++;
+            superblock->unallocated_blocks++;
+        }
+        delete[] bitmap;
+    }
+
+    void Ext2::flush_metadata() {
+        device->write_bytes(partition.starting_lba, 1024, 1024, reinterpret_cast<u16*>(superblock));
+        write_block(superblock->starting_block + 1, block_group_descriptor_table, num_groups * sizeof(GroupDescriptor));
+    }
+
+    bool Ext2::truncate_block(u32 block, u8 depth, u64 start, u64 keep, u32& freed) {
+        if (block == 0)
+            return false;
+
+        u64 ptrs_per = block_size / sizeof(u32);
+        u64 covered = 1;
+        for (u8 i = 0; i < depth; i++)
+            covered *= ptrs_per;
+
+        if (start + covered <= keep)
+            return false;
+
+        if (depth == 0) {
+            free_block(block);
+            freed++;
+            return true;
+        }
+
+        auto* ptrs = new u32[ptrs_per];
+        if (!read_block(block, ptrs)) {
+            log::warn("[ EXT2 ] Failed to read indirect block %i, leaking its children!", block);
+            delete[] ptrs;
+            return false;
+        }
+
+        bool dirty = false;
+        u64 child_cov = covered / ptrs_per;
+        for (u64 i = 0; i < ptrs_per; i++) {
+            if (truncate_block(ptrs[i], depth - 1, start + i * child_cov, keep, freed)) {
+                ptrs[i] = 0;
+                dirty = true;
+            }
+        }
+
+        if (start >= keep) {
+            delete[] ptrs;
+            free_block(block);
+            freed++;
+            return true;
+        }
+
+        if (dirty && !write_block(block, ptrs))
+            log::warn("[ EXT2 ] Failed to write indirect block %i!", block);
+
+        delete[] ptrs;
+        return false;
+    }
+
+    u32 Ext2::logical_to_physical(const Inode& inode, u64 logical) {
+        if (logical < 12)
+            return inode.direct_block_ptrs[logical];
+        logical -= 12;
+
+        u64 ptrs_per = block_size / sizeof(u32);
+        u32 roots[3] = {
+            inode.singly_indirect_block_ptr,
+            inode.doubly_indirect_block_ptr,
+            inode.triply_indirect_block_ptr,
+        };
+
+        u64 covered = ptrs_per;
+        for (u8 depth = 1; depth <= 3; depth++) {
+            if (logical < covered) {
+                u32 block = roots[depth - 1];
+                auto* ptrs = new u32[ptrs_per];
+                for (u8 d = depth; d > 0 && block != 0; d--) {
+                    covered /= ptrs_per;
+                    if (!read_block(block, ptrs)) {
+                        block = 0;
+                        break;
+                    }
+                    block = ptrs[logical / covered];
+                    logical %= covered;
+                }
+                delete[] ptrs;
+                return block;
+            }
+            logical -= covered;
+            covered *= ptrs_per;
+        }
+        return 0;
+    }
+
+    void Ext2::truncate_inode(Inode& inode, u64 old_size, u64 length) {
+        if (length >= old_size)
+            return;
+
+        u32 tail = length % block_size;
+        if (tail != 0) {
+            u32 last = logical_to_physical(inode, length / block_size);
+            if (last != 0) {
+                auto* buf = new u8[block_size];
+                if (read_block(last, buf)) {
+                    memset(buf + tail, 0, block_size - tail);
+                    write_block(last, buf);
+                }
+                delete[] buf;
+            }
+        }
+
+        u64 keep = (length + block_size - 1) / block_size;
+        u64 ptrs_per = block_size / sizeof(u32);
+        u32 freed = 0;
+
+        for (u64 i = 0; i < 12; i++)
+            if (truncate_block(inode.direct_block_ptrs[i], 0, i, keep, freed))
+                inode.direct_block_ptrs[i] = 0;
+
+        u32 indirect[3] = {
+            inode.singly_indirect_block_ptr,
+            inode.doubly_indirect_block_ptr,
+            inode.triply_indirect_block_ptr,
+        };
+        u64 start = 12, covered = ptrs_per;
+        for (u8 depth = 1; depth <= 3; depth++) {
+            if (truncate_block(indirect[depth - 1], depth, start, keep, freed))
+                indirect[depth - 1] = 0;
+            start += covered;
+            covered *= ptrs_per;
+        }
+        inode.singly_indirect_block_ptr = indirect[0];
+        inode.doubly_indirect_block_ptr = indirect[1];
+        inode.triply_indirect_block_ptr = indirect[2];
+
+        inode.used_disk_sectors -= freed * (block_size / 512);
+        if (freed > 0)
+            flush_metadata();
+    }
+
     vfs::OpenFile* Ext2::open(const char* path, int flags) {
         Ext2File* current = get_file(2);
         if (!current)
@@ -120,8 +281,7 @@ namespace fs::ext2 {
         }
 
         // Superblock always starts at byte 1024
-        auto sector_size = device->get_sector_size();
-        if (!device->read_bytes(partition.starting_lba + (1024.0 / sector_size), 1024 % sector_size, 1024, reinterpret_cast<u16*>(superblock))) {
+        if (!device->read_bytes(partition.starting_lba, 1024, 1024, reinterpret_cast<u16*>(superblock))) {
             log::error("[ EXT2 ] Failed to get superblock!");
             goto failure;
         }
@@ -171,6 +331,12 @@ namespace fs::ext2 {
         if (count == 0)
             count = block_size;
         return device->read_bytes(partition.starting_lba, block * block_size, count, reinterpret_cast<u16*>(buffer));
+    }
+
+    bool Ext2::write_block(u64 block, void* buffer, u32 count) {
+        if (count == 0)
+            count = block_size;
+        return device->write_bytes(partition.starting_lba, block * block_size, count, reinterpret_cast<u16*>(buffer));
     }
 
     void Ext2::resolve_inode(Inode& inode, void* buffer) {

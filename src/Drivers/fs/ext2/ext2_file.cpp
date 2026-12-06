@@ -1,6 +1,7 @@
 #include "Drivers/fs/ext2/ext2.hpp"
 #include "kernel/Memory/heap.hpp"
 #include "kernel/Process/fs_types.hpp"
+#include <cstdlib>
 
 namespace fs::ext2 {
     Ext2File::Ext2File(Ext2& ext2_data, const Inode& inode, u32 ino) : FileObject(ext2_data), inode(inode), ino(ino) { }
@@ -86,6 +87,30 @@ namespace fs::ext2 {
         }
 
         return offset;
+    }
+
+    int Ext2OpenFile::truncate(uint64_t length) {
+        auto& inner_file = file();
+        auto* inode = &inner_file.inode;
+        auto old_size = size();
+
+        inner_file.get_fs().truncate_inode(*inode, old_size, length);
+        inode->size_bytes_lo = static_cast<u32>(length & 0xFFFFFFFF);
+        inode->size_bytes_hi = static_cast<u32>(length >> 32);
+        inner_file.get_fs().write_inode(inner_file.ino, inner_file.inode);
+
+        auto* new_content = heap::malloc(length);
+        if (length > old_size) {
+            memcpy(new_content, contents, old_size);
+            memset(static_cast<u8*>(new_content) + old_size, '\0', length - old_size);
+        }
+        else {
+            memcpy(new_content, contents, length);
+        }
+        heap::free(contents);
+        contents = new_content;
+
+        return 0;
     }
 
     void Ext2OpenFile::close() {

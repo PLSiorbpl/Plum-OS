@@ -20,7 +20,7 @@ namespace drivers::ahci {
             return port->read(start, count, buffer, sector_size);
         }
 
-        bool read_bytes(const u64 start, const u32 offset, const u32 count, u16* buffer) const {
+        bool read_bytes(const u64 start, const u64 offset, const u32 count, u16* buffer) const {
             if (count == 0)
                 return true;
             if (!buffer || !port || sector_size == 0)
@@ -29,7 +29,7 @@ namespace drivers::ahci {
             auto* out = reinterpret_cast<u8*>(buffer);
             u32 remaining = count;
             u64 current_sector = start + offset / sector_size;
-            const u32 offset_in_sector = offset % sector_size;
+            const u32 offset_in_sector = static_cast<u32>(offset % sector_size);
 
             if (offset_in_sector != 0 || remaining < sector_size) {
                 const u32 available = sector_size - offset_in_sector;
@@ -78,7 +78,7 @@ namespace drivers::ahci {
             return port->write(start, count, buffer, sector_size);
         }
 
-        bool write_bytes(const u64 start, const u32 offset, const u32 count, const u16* buffer) const {
+        bool write_bytes(const u64 start, const u64 offset, const u32 count, const u16* buffer) const {
             if (count == 0)
                 return true;
             if (!buffer || !port || sector_size == 0)
@@ -86,7 +86,7 @@ namespace drivers::ahci {
 
             u32 remaining = count;
             u64 current_sector = start + offset / sector_size;
-            u32 offset_in_sector = offset % sector_size;
+            u32 offset_in_sector = static_cast<u32>(offset % sector_size);
             u32 buffer_offset = 0;
 
             auto* temp = static_cast<u16*>(heap::malloc_align(sector_size, 0x1000));
