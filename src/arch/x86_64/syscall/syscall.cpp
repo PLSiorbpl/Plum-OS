@@ -114,6 +114,12 @@ extern "C" u64 dispatch_syscall(syscall_regs *regs) {
             USB::m_xhci_driver.process_pending_port_changes();
             return 0;
 
+        case syscall_id::rand:
+            return krand();
+
+        case syscall_id::randinit: // again this is temporary
+            return krandinit(regs->arg1);
+
         case syscall_id::OpenPL: {
             const auto ctx = reinterpret_cast<OpenPL::Context *>(regs->arg1);
             ctx->Swap();

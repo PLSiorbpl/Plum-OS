@@ -23,6 +23,9 @@ enum class syscall_id : u64 {
     mkdir = 83,
     getdents64 = 217,
 
+    rand = 67, // haha sechs sieben funi
+    randinit = 68, // temporary fr
+
     pci = 100,
     heap = 101,
     swap_framebuffer = 102,
@@ -122,6 +125,14 @@ inline u64 sys_ftruncate(const unsigned int fd, const uint64_t length) {
 
 inline u64 sys_mkdir(const char *pathname, const int mode) {
     return syscall((u64)syscall_id::mkdir, reinterpret_cast<u64>(pathname), mode);
+}
+
+inline u64 sys_rand() {
+    return syscall((u64)syscall_id::rand);
+}
+
+inline u64 sys_randinit(const u64 seed) {
+    return syscall((u64)syscall_id::randinit, seed);
 }
 
 inline i64 sys_getdents64(const unsigned int fd, DirectoryEntry64 *dirent, const unsigned int count) {

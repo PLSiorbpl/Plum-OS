@@ -4,6 +4,8 @@
 #include "kernel/Process/Process_manager.hpp"
 #include "kernel/Process/FileDescriptor.hpp"
 
+u64 rand_state = 6767;
+
 u64 kwrite(const unsigned int fd, const char *buf, const size_t size) {
     auto process = vfs::get_thread();
 
@@ -115,17 +117,17 @@ u64 klseek(const unsigned int fd, const int64_t offset, const unsigned int whenc
     return file->seek(offset, whence);
 }
 
-u64 ktruncate(const char *filename, uint64_t lenght) {
+u64 ktruncate(const char *filename, uint64_t length) {
     vfs::OpenFile* object = vfs::vfs.open(filename, 0);
     if (!object)
         return -1;
 
-    const auto ret = object->truncate(lenght);
+    const auto ret = object->truncate(length);
     object->close();
     return ret;
 }
 
-u64 kftruncate(unsigned int fd, uint64_t lenght) {
+u64 kftruncate(unsigned int fd, uint64_t length) {
     auto process = vfs::get_thread();
 
     if (fd >= vfs::MAX_FDS)
@@ -136,7 +138,7 @@ u64 kftruncate(unsigned int fd, uint64_t lenght) {
     if (!file)
         return -1;
 
-    return file->truncate(lenght);
+    return file->truncate(length);
 }
 
 u64 kdup(unsigned int fd) {
@@ -205,4 +207,14 @@ u64 kgetdents64(const unsigned int fd, DirectoryEntry64 *dirent, const unsigned 
         return -1;
 
     return file->getdents64(dirent, count);
+}
+
+u64 krand() {
+    rand_state = (1103515245 * rand_state + 12345) % 281474976710656; // this aint cryptographic fyi
+    return rand_state;
+}
+
+u64 krandinit(u64 seed) { // TEMPorary fr
+    rand_state = seed;
+    return 0;
 }

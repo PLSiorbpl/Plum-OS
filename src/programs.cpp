@@ -281,5 +281,40 @@ Command commands[] = {
         "ai", [](int argc, char** argv) {
             AI::main(argc, argv);
         }
+    }, {
+        "random", [](int argc, char** argv) {
+            std::printf("your lucky number is: %u!\n", std::Output::std_out, sys_rand());
+        }
+    }, {
+        "fortune", [](int argc, char** argv) {
+            char fortune[256] = "basic ahh fortune";
+            switch (sys_rand() % 8) {
+                case 0:
+                    std::strcpy(fortune, "You will get a good sleep tonight.");
+                    break;
+                case 1:
+                    std::strcpy(fortune, "You will become very rich in the near future.");
+                    break;
+                case 2:
+                    std::strcpy(fortune, "Find friends in your enemies.");
+                    break;
+                case 3:
+                    std::strcpy(fortune, "Keep your friends close and your enemies closer.");
+                    break;
+                case 4:
+                    std::strcpy(fortune, "What is the meaning of life? Soon, you will find out!");
+                    break;
+                case 5:
+                    std::strcpy(fortune, "In case you you didn't notice, you this read wrong.");
+                    break;
+                case 6:
+                    std::strcpy(fortune, "Tools are only good at their job, so don't use them for anything else.");
+                    break;
+                case 7:
+                    std::strcpy(fortune, "Buddy, you're cooked.");
+                    break;
+            }
+            std::printf("%s\n", std::Output::std_out, fortune);
+        }
     }
 };
