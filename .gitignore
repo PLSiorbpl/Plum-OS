@@ -1,14 +1,21 @@
-.idea/
+# Build output (kernel, boot.img, disk.img, iso, qemu.log)
 /build/
-/cmake-build-debug/
-/cmake-build-debug-wsl/
-/isodir/boot/kopalnia_os
-/Images/
-/qemu.log
+/cmake-build-*/
+
+# Accidental in-source CMake builds
 /CMakeFiles/
-CMakeCache.txt
-Kernel.elf
-Makefiles
-*.cmake
-compile_commands.json
-Makefile
+/CMakeCache.txt
+/cmake_install.cmake
+/Makefile
+/compile_commands.json
+/Kernel.elf
+/qemu.log
+
+# Legacy output dir
+/Images/
+
+# IDE / tooling
+.idea/
+.cache/
+.clice/
+/isodir/

@@ -1,9 +1,9 @@
 #include "printf.hpp"
 
-#include "string.h"
-#include "arch/x86_64/syscall/syscall.h"
-#include "Drivers/vga.h"
-#include "Drivers/GPU/framebuffer.hpp"
+#include "string.hpp"
+#include "arch/x86_64/syscall/syscall.hpp"
+#include "drivers/video/vga.hpp"
+#include "drivers/video/framebuffer.hpp"
 #include "kernel/system.hpp"
 
 namespace std {

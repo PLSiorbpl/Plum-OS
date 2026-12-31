@@ -1,4 +1,4 @@
-#include "gdt.h"
+#include "gdt.hpp"
 
 #include "kernel/linker_info.hpp"
 #include "std/printf.hpp"

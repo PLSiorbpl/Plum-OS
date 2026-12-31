@@ -1,18 +1,18 @@
-#include "syscall.h"
+#include "syscall.hpp"
 
-#include <kernel/Sleep.hpp>
+#include "kernel/time/Sleep.hpp"
 
-#include "arch/x86_64/Common/Common.hpp"
-#include "Drivers/Keyboard.hpp"
-#include "Drivers/PCI.hpp"
-#include "Drivers/GPU/framebuffer.hpp"
-#include "Drivers/USB/xHCI/xHCI.hpp"
+#include "arch/x86_64/common/Common.hpp"
+#include "drivers/input/Keyboard.hpp"
+#include "drivers/bus/pci/PCI.hpp"
+#include "drivers/video/framebuffer.hpp"
+#include "drivers/usb/xhci/xHCI.hpp"
 #include "kernel/system.hpp"
-#include "kernel/Memory/heap.hpp"
-#include "../../../Drivers/Network/Sockets/socket.hpp"
-#include "Drivers/Network/Drivers/RTL8139.hpp"
-#include "Drivers/Network/IPv4/TCP.hpp"
-#include "kernel/Process/Process_manager.hpp"
+#include "kernel/memory/heap.hpp"
+#include "drivers/net/sockets/socket.hpp"
+#include "drivers/net/nic/RTL8139.hpp"
+#include "drivers/net/ipv4/TCP.hpp"
+#include "kernel/process/Process_manager.hpp"
 #include "ksyscall.hpp"
 
 extern "C" u64 user_rsp = 0;
@@ -21,10 +21,6 @@ extern "C" u64 user_rcx = 0;
 extern "C" u64 user_r11 = 0;
 
 extern "C" void swap_thread(u64 new_thread);
-
-auto validate_user_ptr = [](const u64 ptr) -> bool {
-    return ptr != 0;
-};
 
 extern "C" u64 dispatch_syscall(syscall_regs *regs) {
     switch (static_cast<syscall_id>(regs->id)) {

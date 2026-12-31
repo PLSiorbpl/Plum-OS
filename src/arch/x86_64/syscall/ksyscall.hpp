@@ -1,6 +1,6 @@
 #pragma once
 #include "std/types.hpp"
-#include "kernel/Process/fs_types.hpp"
+#include "kernel/process/fs_types.hpp"
 
 namespace vfs {
     struct FileStat;

@@ -1,6 +1,6 @@
 #pragma once
-#include "std/types.hpp"
-#include "std/math_types.hpp"
+#include "types.hpp"
+#include "math_types.hpp"
 
 namespace hash {
     template<typename T>

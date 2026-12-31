@@ -6,28 +6,27 @@
 [![Last Commit](https://img.shields.io/github/last-commit/PLSiorbpl/PLum-OS?style=for-the-badge)](https://github.com/PLSiorbpl/PLum-OS/commits)
 [![Downloads](https://img.shields.io/github/downloads/PLSiorbpl/PLum-OS/total?style=for-the-badge&logo=github)](https://github.com/PLSiorbpl/PLum-OS/releases)   
 
-![](Images/Screen1.png)
+![](docs/screenshots/Screen1.png)
 - Very basic 64bit UEFI kernel made by PLSiorbpl and Imated in **C++**
 - _**Should**_ work on all modern and older Computers supporting UEFI
 - Boots in **UEFI** **(be careful on real machine)**
 
 ## Structure
-! not up-to-date !
 ```bash
 Plum-OS/
-├── src/      # Kernel Source code
-│   ├── arch/       # All arch dependent stuff
-│   │   └── x86/
-│   │
-│   ├── Drivers/    # Drivers (xHCI, aHCI, GPU, ATA)
-│   ├── kernel/     # kernel systems
-│   ├── libs/       # Libraries
-│   │   └── std/    # Standard library (std)
-│   ├── kernel.cpp/ # Kernel start
-│   └── kernel.h 
-│
-├── CMakeLists.txt    # Build UEFI kernel and runs it in QEMU
-└── Linker.ld   # Linker script
+├── CMakeLists.txt      # Kernel target
+├── cmake/              # image.cmake (build, iso), qemu.cmake (run)
+├── boot/               # limine.conf, linker.ld, OVMF firmware
+├── scripts/            # build.sh, install.sh, Make_disk.sh, setup-TAP.sh
+├── docs/screenshots/
+├── vendor/             # limine, uACPI (submodules)
+└── src/
+    ├── arch/x86_64/    # boot, interrupts, gdt, syscall
+    ├── kernel/         # entry, memory, process, time
+    ├── drivers/        # acpi, bus/pci, storage, usb, input, video, net, hpet
+    ├── fs/             # fat32, ext2, devicefs, partition
+    ├── libs/           # std, libc, limine.h
+    └── userspace/      # shell, commands, programs/ (ai, mycraft)
 ```
 
 ### Commands
@@ -40,23 +39,24 @@ Plum-OS/
 - size
 - usb
 - colors
-- ![](Images/Screen3.png)
+- ![](docs/screenshots/Screen3.png)
 
 ### Gaming?
 - You are able to make games in this OS with linux-like syscalls and custom Standard Library
 - What about 2d/3d? We have OpenGL like Driver "OpenPL" that is software rasterizer with vertex/fragment shaders
-- example: MyCraft ![MyCraft](Images/Screen2.png)
+- example: MyCraft ![MyCraft](docs/screenshots/Screen2.png)
 
 ## Building
-Using CMake:
 ```bash
-> mkdir build/
-> cd build/
-> cmake ..
-> make run    # Automatically runs qemu (VM) and build ISO
-
-# Alternative: Make only needed Kernel.elf and BOOTX64.EFI
-> make build
+> sudo ./scripts/install.sh     # one-time: install dependencies
+> ./scripts/build.sh            # configure + build + run in QEMU
+> ./scripts/build.sh iso        # other targets: Kernel, build (boot.img), iso
 ```
+Or with CMake directly:
+```bash
+> cmake -S . -B build
+> cmake --build build --target run
+```
+All output (Kernel.elf, boot.img, disk.img, PlumOS.iso, qemu.log) goes to `build/`.
 Or just click 'Build' button in your IDE with 'run' target selected. It will compile and run qemu
-![](Images/Screen4.png)
+![](docs/screenshots/Screen4.png)

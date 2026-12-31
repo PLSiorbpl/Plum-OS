@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-IMAGE="../Images/disk.img"
-MOUNT_DIR="../Images/mnt"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+IMAGE="$(realpath -m "${1:-$ROOT/build/disk.img}")"
+MOUNT_DIR="$(mktemp -d)"
 
 LOOP=""
 
@@ -15,6 +16,7 @@ cleanup() {
     if [[ -n "$LOOP" ]]; then
         losetup -d "$LOOP"
     fi
+    rm -rf "$MOUNT_DIR"
 }
 
 trap cleanup EXIT
@@ -26,9 +28,9 @@ if [[ -e "$IMAGE" ]]; then
     exit 1
 fi
 
-mkdir -p "$MOUNT_DIR/fat32" "$MOUNT_DIR/ext2"
+mkdir -p "$MOUNT_DIR/fat32" "$MOUNT_DIR/ext2" "$(dirname "$IMAGE")"
 
-# 512 MiB image
+# 256 MiB image
 truncate -s 256M "$IMAGE"
 
 # GPT

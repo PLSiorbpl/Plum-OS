@@ -1,5 +1,5 @@
 #pragma once
-#include "std/hash.hpp"
+#include "hash.hpp"
 #include "vector.hpp"
 
 namespace std {

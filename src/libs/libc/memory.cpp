@@ -1,6 +1,6 @@
 #include "memory.hpp"
 #include "std/types.hpp"
-#include "kernel/Memory/heap.hpp"
+#include "kernel/memory/heap.hpp"
 
 extern "C" void *malloc(const uint64_t size) {
     return heap::malloc(size);

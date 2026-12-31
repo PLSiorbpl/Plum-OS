@@ -1,5 +1,5 @@
 #include "noise.hpp"
-#include "std/math.hpp"
+#include "math.hpp"
 
 namespace std {
     uint64_t random::iget() {

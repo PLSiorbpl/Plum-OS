@@ -1,11 +1,11 @@
 #pragma once
-#include "acpi.h"
-#include "arch/x86_64/IDT/APIC.hpp"
-#include "Drivers/achi/ahci.h"
-#include "Drivers/fs/FAT32/fat32.hpp"
-#include "Drivers/fs/ext2/ext2.hpp"
-#include "Drivers/fs/partition/partition_manager.h"
-#include "Drivers/GPU/framebuffer.hpp"
+#include "drivers/acpi/acpi.hpp"
+#include "arch/x86_64/interrupts/APIC.hpp"
+#include "drivers/storage/ahci/ahci.hpp"
+#include "fs/fat32/fat32.hpp"
+#include "fs/ext2/ext2.hpp"
+#include "fs/partition/partition_manager.hpp"
+#include "drivers/video/framebuffer.hpp"
 #include "std/types.hpp"
 
 struct Framebuffer;

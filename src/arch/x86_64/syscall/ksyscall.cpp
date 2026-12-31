@@ -1,8 +1,8 @@
 #include "ksyscall.hpp"
 
-#include "kernel/log.h"
-#include "kernel/Process/Process_manager.hpp"
-#include "kernel/Process/FileDescriptor.hpp"
+#include "kernel/log.hpp"
+#include "kernel/process/Process_manager.hpp"
+#include "kernel/process/FileDescriptor.hpp"
 
 u64 rand_state = 6767;
 

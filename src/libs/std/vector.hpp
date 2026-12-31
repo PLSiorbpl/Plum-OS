@@ -1,7 +1,7 @@
 #pragma once
 #include "types.hpp"
-#include "kernel/Memory/heap.hpp"
-#include "std/mem_common.hpp"
+#include "kernel/memory/heap.hpp"
+#include "mem_common.hpp"
 
 namespace std {
     template<typename T>
