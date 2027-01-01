@@ -35,7 +35,8 @@ namespace MyCraft {
         camera.Sensitivity = 0.5f;
 
         while (true) {
-            const input::key kb_key = std::cin();
+            input::key kb_key{};
+            sys_read(2, reinterpret_cast<const char *>(&kb_key), 1);
 
             if (camera.chunk != camera.l_chunk) {
                 GenerateChunks(camera.chunk, 2);

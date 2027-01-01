@@ -9,6 +9,7 @@ namespace kb {
 
     constexpr AsciiMap build_ascii_map() {
         AsciiMap m {};
+        m.data[u16(input::key::ESC)]          = '\x1b';
         m.data[u16(input::key::ALPHA_1)]      = '1';
         m.data[u16(input::key::ALPHA_2)]      = '2';
         m.data[u16(input::key::ALPHA_3)]      = '3';
@@ -77,6 +78,8 @@ namespace kb {
         m.data[u16(input::key::KP_3)]         = '3';
         m.data[u16(input::key::KP_0)]         = '0';
         m.data[u16(input::key::KP_DOT)]       = '.';
+        m.data[u16(input::key::KP_EQUAL)]     = '=';
+        m.data[u16(input::key::DELETE)]       = '\x7f';
         return m;
     }
 

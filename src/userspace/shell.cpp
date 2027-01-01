@@ -1,7 +1,6 @@
 #include "shell.hpp"
 #include "arch/x86_64/syscall/syscall.hpp"
 #include "std/printf.hpp"
-#include "drivers/input/Keyboard.hpp"
 #include "std/string.hpp"
 #include "std/iostream.hpp"
 
@@ -21,6 +20,7 @@ extern "C" void user_space_main() {
     sys_swap_framebuffer();
     sys_open("/dev/stdout", 0, 0);
     sys_open("/dev/stdin", 0, 0);
+    sys_open("/dev/input/kbd", 0, 0);
 
     std::printf("\n&aPrintf(%/i %/u %/s %/x %/c %/l %/f) &c%i %u %s %x %c %l %f\n", std::Output::std_out, -6767, 6767, "LOL",
                 0x00006677, 'j', 0x7FFFFFFFFFFFFFFF, 3.146767);
@@ -35,20 +35,21 @@ extern "C" void user_space_main() {
 
     while (true) {
         sys_swap_framebuffer();
-        const input::key key = std::cin();
+        const char key = std::cin();
 
-        if (key == input::key::NONE)
+        if (key == '\0')
             continue;
 
-        if (key == input::key::BACKSPACE) {
-            if (i <= 0) continue;
+        if (key == '\b') {
+            if (i <= 0)
+                continue;
             if (buffer[i-1] == '\t') {
-                std::printf("\b\b\b\b");
+                std::printf("\b\b\b");
             }
             std::printf("\b");
             buffer[i-1] = '\0';
             i--;
-        } else if (key == input::key::ENTER) {
+        } else if (key == '\n') {
             buffer[i] = '\0';
             std::printf("\n");
 
@@ -57,10 +58,10 @@ extern "C" void user_space_main() {
             std::printf("&fPlum-OS> ");
             i = 0;
         } else {
-            if (kb::to_char(key) == 0) continue;
-            if (i >= 256) continue;
-            buffer[i] = kb::to_char(key);
-            std::printf("%c", std::Output::std_out, kb::to_char(key));
+            if (i >= 256)
+                continue;
+            buffer[i] = key;
+            std::printf("%c", std::Output::std_out, key);
             i++;
         }
     }

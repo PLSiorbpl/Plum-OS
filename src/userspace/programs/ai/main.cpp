@@ -112,9 +112,9 @@ namespace AI {
             if (ms >= 500000) break; // 500s
             if (sample_i >= s_max) break;
 
-            if (key == input::key::ESC) break;
+            if (key == '\x1b') break;
 
-            if (key == input::key::SPACE) {
+            if (key == '\x1b') {
                 sys_sleep(1000);
             }
 

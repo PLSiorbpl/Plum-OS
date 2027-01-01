@@ -131,9 +131,11 @@ namespace systemPL {
         fs::DeviceFileSystem devfs;
         fs::stdoutObject stdout_device;
         fs::stdinObject stdin_object;
+        fs::input_kbd input_kbd_object;
 
         devfs.register_device("stdout", &stdout_device);
         devfs.register_device("stdin", &stdin_object);
+        devfs.register_device("input/kbd", &input_kbd_object);
         vfs::vfs.mount("/dev", &devfs);
 
         log::info("xHCI:\n"); fb.swap();
