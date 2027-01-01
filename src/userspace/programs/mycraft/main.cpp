@@ -35,7 +35,7 @@ namespace MyCraft {
         camera.Sensitivity = 0.5f;
 
         while (true) {
-            const kb::key_code kb_key = std::cin();
+            const input::key kb_key = std::cin();
 
             if (camera.chunk != camera.l_chunk) {
                 GenerateChunks(camera.chunk, 2);
@@ -48,21 +48,21 @@ namespace MyCraft {
             }
 
 
-            if (kb_key == kb::key_code::KEY_ESC) {
+            if (kb_key == input::key::ESC) {
                 exit();
                 return;
             }
-            if (kb_key == kb::key_code::KEY_A)
+            if (kb_key == input::key::A)
                 camera.pos.z -= 0.5f;
-            if (kb_key == kb::key_code::KEY_D)
+            if (kb_key == input::key::D)
                 camera.pos.z += 0.5f;
-            if (kb_key == kb::key_code::KEY_S)
+            if (kb_key == input::key::S)
                 camera.pos.x -= 0.5f;
-            if (kb_key == kb::key_code::KEY_W)
+            if (kb_key == input::key::W)
                 camera.pos.x += 0.5f;
-            if (kb_key == kb::key_code::KEY_Q)
+            if (kb_key == input::key::Q)
                 camera.pos.y -= 0.5f;
-            if (kb_key == kb::key_code::KEY_E)
+            if (kb_key == input::key::E)
                 camera.pos.y += 0.5f;
             camera.chunk.x = std::floor(camera.pos.x / static_cast<float>(Chunk::width));
             camera.chunk.y = std::floor(camera.pos.z / static_cast<float>(Chunk::depth));

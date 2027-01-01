@@ -32,7 +32,7 @@ namespace fs {
     class stdinObject : public vfs::OpenFile {
     public:
         int64_t read(void* buffer, size_t size) override {
-            *static_cast<kb::key_code *>(buffer) = kb::read_char();
+            *static_cast<input::key *>(buffer) = kb::read_key();
             return 1;
         }
     };

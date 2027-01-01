@@ -5,13 +5,89 @@
 #include "arch/x86_64/common/Common.hpp"
 #include "arch/x86_64/interrupts/IDT.hpp"
 #include "drivers/input/Keyboard.hpp"
+#include "input/input.hpp"
 #include "kernel/log.hpp"
 #include "uacpi/acpi.h"
 #include "uacpi/resources.h"
 #include "uacpi/tables.h"
 
 namespace drivers::ps2 {
-    bool extended = false;
+    input::key translate_e0(const u8 sc) {
+        using input::key;
+        switch (sc) {
+            case 0x1C: return key::KP_ENTER;
+            case 0x1D: return key::RCTRL;
+            case 0x20: return key::MUTE;
+            case 0x2E: return key::VOLUMEDOWN;
+            case 0x30: return key::VOLUMEUP;
+            case 0x35: return key::KP_SLASH;
+            case 0x37: return key::SYSRQ;
+            case 0x38: return key::RALT;
+            case 0x47: return key::HOME;
+            case 0x48: return key::UP;
+            case 0x49: return key::PAGEUP;
+            case 0x4B: return key::LEFT;
+            case 0x4D: return key::RIGHT;
+            case 0x4F: return key::END;
+            case 0x50: return key::DOWN;
+            case 0x51: return key::PAGEDOWN;
+            case 0x52: return key::INSERT;
+            case 0x53: return key::DELETE;
+            case 0x5B: return key::LSUPER;
+            case 0x5C: return key::RSUPER;
+            case 0x5D: return key::MENU;
+            case 0x5E: return key::POWER;
+            default:
+                return key::NONE;
+        }
+    }
+
+    input::key translate_base(const u8 sc) {
+        return sc <= 0x58 ? static_cast<input::key>(sc) : input::key::NONE;
+    }
+
+    void ps2_keyboard::set_leds(const u8 leds) {
+        const u8 ps2_bits = ((leds & 0b100) ? 1 : 0)
+                          | ((leds & 0b001) ? 2 : 0)
+                          | ((leds & 0b010) ? 4 : 0);
+        send_data_to_device(port, 0xED);
+        send_data_to_device(port, ps2_bits);
+    }
+
+    void ps2_keyboard::on_byte(const u8 raw) {
+        if (raw == 0xFA || raw == 0xFE)
+            return;
+
+        if (e1_remaining > 0) {
+            if (--e1_remaining == 0) {
+                report_key(input::key::PAUSE, true);
+                report_key(input::key::PAUSE, false);
+                sync();
+            }
+            return;
+        }
+        if (raw == 0xE1) {
+            e1_remaining = 5;
+            return;
+        }
+
+        if (raw == 0xE0) {
+            e0 = true;
+            return;
+        }
+
+        const bool pressed = (raw & 0x80) == 0;
+        const u8 sc = raw & 0x7F;
+        const input::key k = e0 ? translate_e0(sc) : translate_base(sc);
+        e0 = false;
+
+        if (k == input::key::NONE)
+            return;
+        report_key(k, pressed);
+        sync();
+    }
+
+    ps2_keyboard* keyboard = nullptr;
 
     struct irq_context {
         u8 irq = 0;
@@ -163,6 +239,8 @@ namespace drivers::ps2 {
         // Install IRQ
         if (id1 == 0xAB) {
             log::info("[ PS2 ] Keyboard on port 1");
+            keyboard = input::create_device<ps2_keyboard>(1);
+
             irq_context ctx;
             uacpi_for_each_resource(kb_res, find_irq, &ctx);
 
@@ -288,18 +366,7 @@ namespace drivers::ps2 {
             return;
         const u8 raw = x64::inb(OUTPUT_PORT);
 
-        if (raw == 0xE0) {
-            extended = true;
-            return;
-        }
-
-        const bool release = (raw & 0x80) != 0;
-        const u8 sc = raw & 0x7F;
-        const u8 code = extended ? sc + 0x59 : sc;
-
-        if (!release)
-            kb::buf.push(code);
-
-        extended = false;
+        if (keyboard)
+            keyboard->on_byte(raw);
     }
 }

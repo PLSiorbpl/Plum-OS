@@ -7,8 +7,8 @@ namespace std {
      * @attention No waiting for char
      * @return key_code / KEY_NULL if not pressed
      */
-    inline kb::key_code cin() {
-        kb::key_code c{};
+    inline input::key cin() {
+        input::key c{};
         sys_read(1, reinterpret_cast<const char *>(&c), 1);
         return c;
     }

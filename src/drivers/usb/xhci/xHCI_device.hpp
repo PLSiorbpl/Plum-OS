@@ -5,6 +5,8 @@
 #include "xHCI_device_config.hpp"
 
 namespace USB {
+    class usb_keyboard;
+
     enum class xhci_hid_type : uint8_t {
         Unknown = 0,
         Keyboard = 1,
@@ -18,6 +20,8 @@ namespace USB {
         uintptr_t buf_phys;
         uint8_t   max_packet_size;
         xhci_hid_type type;
+        uint8_t   interface_num;
+        usb_keyboard* keyboard = nullptr;   // input device for Keyboard endpoints
     };
 
     class xhci_device {

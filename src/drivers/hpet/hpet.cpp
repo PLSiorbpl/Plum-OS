@@ -93,14 +93,21 @@ namespace hpet {
         cap.raw = *read(CAPABILITY_REGISTER_OFFSET);
         configuration_register conf {};
         conf.raw = *read(CONFIGURATION_REGISTER_OFFSET);
-        conf.enabled = true;
 
+        if (!cap.supports_64b)
+            log::warn("[ HPET ] Main counter is 32-bit only; it will wrap (~5 min at 14.3 MHz).");
+
+        period_fs = cap.counter_clock_period;
         frequency = 1000000000000000ULL / cap.counter_clock_period;
         ticks_per_ms = frequency / 1000;
         ticks_per_us = frequency / 1000000;
         log::info("[ HPET ] Frequency set to %l, with %l ticks per ms and %l ticks per microsecond.", frequency, ticks_per_ms, ticks_per_us);
 
+        // The main counter may only be written while the HPET is halted.
+        conf.enabled = false;
+        write(CONFIGURATION_REGISTER_OFFSET, conf.raw);
         write(MAIN_COUNTER_REGISTER_OFFSET, 0);
+        conf.enabled = true;
         write(CONFIGURATION_REGISTER_OFFSET, conf.raw);
 
         auto n = cap.num_timers;
@@ -110,6 +117,35 @@ namespace hpet {
         }
 
         return true;
+    }
+
+    u64 now() {
+        return *read(MAIN_COUNTER_REGISTER_OFFSET);
+    }
+
+    u64 ticks_to_ns(const u64 ticks) {
+        constexpr u64 FS_PER_NS = 1000000;
+        const u64 q = ticks / FS_PER_NS;
+        const u64 r = ticks % FS_PER_NS;
+        return q * period_fs + (r * period_fs) / FS_PER_NS;
+    }
+
+    u64 ns_to_ticks(const u64 ns) {
+        constexpr u64 FS_PER_NS = 1000000;
+        const u64 p = period_fs;
+        return (ns / p) * FS_PER_NS + ((ns % p) * FS_PER_NS) / p;
+    }
+
+    u64 now_ns() {
+        return ticks_to_ns(now());
+    }
+
+    u64 now_us() {
+        return now_ns() / 1000;
+    }
+
+    u64 now_ms() {
+        return now_ns() / 1000000;
     }
 
     void sleep(const u64 ticks) {
@@ -134,10 +170,10 @@ namespace hpet {
     }
 
     void sleep_ms(const u64 ms) {
-        sleep(ms * ticks_per_ms);
+        sleep(ns_to_ticks(ms * 1000000));
     }
 
     void sleep_us(const u64 us) {
-        sleep(us * ticks_per_us);
+        sleep(ns_to_ticks(us * 1000));
     }
 }

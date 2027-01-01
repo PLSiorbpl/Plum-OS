@@ -1,48 +1,87 @@
 #include "Keyboard.hpp"
 
 #include "kernel/system.hpp"
+#include "input/input.hpp"
 
 namespace kb {
-    std::Ring_Buffer<uint8_t, 512> buf = {};
+    struct mods {
+        bool shift = false;
+        bool ctrl = false;
+        bool alt = false;
+        bool caps = false;
+    };
+    static mods mods;
 
-    /**
-     * @brief Reads key_code from buffer
-     * @attention Waits for key forever
-     * @return key_code
-     * @todo Add wait limit
-     */
-    key_code get_char() {
-        while (buf.empty()) {
-            systemPL::fb.swap();
-            asm volatile("sti; hlt; cli");
+    static input::key next_key() {
+        input::event ev;
+        while (input::poll(ev)) {
+            if (ev.type != input::event_type::KEY)
+                continue;
+
+            const auto k = static_cast<input::key>(ev.code);
+            const bool down = ev.value != 0;
+
+            switch (k) {
+                case input::key::LSHIFT:
+                case input::key::RSHIFT:
+                    mods.shift = down;
+                    continue;
+                case input::key::LCTRL:
+                case input::key::RCTRL:
+                    mods.ctrl = down;
+                    continue;
+                case input::key::LALT:
+                case input::key::RALT:
+                    mods.alt = down;
+                    continue;
+                case input::key::CAPSLOCK:
+                    if (ev.value == 1) {
+                        mods.caps = !mods.caps;
+                        for (auto* d : input::devices)
+                            d->set_leds(mods.caps ? 0b010 : 0);
+                    }
+                    continue;
+                default: break;
+            }
+
+            if (ev.value == 0)
+                continue;
+            return k;
         }
-
-        uint8_t sc;
-        buf.pop(sc);
-        return static_cast<key_code>(sc);
+        return input::key::NONE;
     }
 
-    /**
-     * @brief Reads key_code from buffer
-     * @attention No waiting for key
-     * @return key_code / KEY_NULL if nothing pressed
-     */
-    key_code read_char() {
-        if (buf.empty())
-            return key_code::KEY_NULL;
-
-        uint8_t sc;
-        buf.pop(sc);
-        buf.clear();
-        return static_cast<key_code>(sc);
+    input::key get_key() {
+        while (true) {
+            if (const input::key k = next_key(); k != input::key::NONE)
+                return k;
+            systemPL::fb.swap();
+            asm volatile("sti; hlt; cli" ::: "memory");
+        }
     }
 
-    /**
-     * @brief Converts from key_code to char
-     * @param code key_code
-     * @return char corresponding to key_code
-     */
-    char to_char(key_code code) {
-        return ascii_map[static_cast<uint8_t>(code)];
+    input::key read_key() {
+        return next_key();
+    }
+
+    char to_char(input::key k) {
+        char c = ascii_map[u16(k)];
+        if (c == 0)
+            return 0;
+
+        if (c >= 'a' && c <= 'z') {
+            if (mods.shift != mods.caps)
+                c -= 32;
+        } else if (mods.shift) {
+            c = shift_map[u16(k)] ? shift_map[u16(k)] : c;
+        }
+        return c;
+    }
+
+    char get_char() {
+        while (true) {
+            if (char c = to_char(get_key()))
+                return c;
+        }
     }
 }

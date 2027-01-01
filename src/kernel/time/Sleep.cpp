@@ -28,11 +28,11 @@ namespace Time {
      true -> Cancel
      false -> time passed
     */
-    bool WaitForKey(const uint64_t t, const kb::key_code key) {
+    bool WaitForKey(const uint64_t t, const input::key key) {
         const uint64_t end = tick + ((t * hz) / 1000);
 
         while (tick < end) {
-            if (kb::read_char() == key)
+            if (kb::read_key() == key)
                 return true;
             x64::halt();
         }

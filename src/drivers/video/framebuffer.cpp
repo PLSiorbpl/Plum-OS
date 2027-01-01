@@ -3,7 +3,6 @@
 
 #include "glyphs.hpp"
 #include "arch/x86_64/common/Common.hpp"
-#include "vga.hpp"
 #include "kernel/log.hpp"
 #include "kernel/memory/Paging.hpp"
 #include "kernel/memory/heap.hpp"
@@ -85,7 +84,7 @@ namespace framebuffer {
         if (!initialized)
             return;
         if (c == '\t') { // Tab
-            inc_cursor(drivers::vga::TAB_SIZE);
+            inc_cursor(4);
             put_char(' ', color);
             return;
         }

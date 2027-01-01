@@ -35,12 +35,12 @@ extern "C" void user_space_main() {
 
     while (true) {
         sys_swap_framebuffer();
-        const kb::key_code key = std::cin();
+        const input::key key = std::cin();
 
-        if (key == kb::key_code::KEY_NULL)
+        if (key == input::key::NONE)
             continue;
 
-        if (key == kb::key_code::KEY_BACKSPACE) {
+        if (key == input::key::BACKSPACE) {
             if (i <= 0) continue;
             if (buffer[i-1] == '\t') {
                 std::printf("\b\b\b\b");
@@ -48,7 +48,7 @@ extern "C" void user_space_main() {
             std::printf("\b");
             buffer[i-1] = '\0';
             i--;
-        } else if (key == kb::key_code::KEY_ENTER) {
+        } else if (key == input::key::ENTER) {
             buffer[i] = '\0';
             std::printf("\n");
 

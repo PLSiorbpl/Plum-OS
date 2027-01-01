@@ -1,6 +1,6 @@
 #pragma once
-#include "math_types.hpp"
-#include "drivers/types.hpp"
+#include "std/types.hpp"
+#include "std/math_types.hpp"
 
 namespace std {
     enum class Output {

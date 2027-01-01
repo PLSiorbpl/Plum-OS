@@ -187,8 +187,8 @@ namespace USB {
                                 mouse_state.y = static_cast<int8_t>(report[2]);
                                 mouse_state.updated = true;
 
-                            } else if (hid.type == xhci_hid_type::Keyboard) {
-                                kb_push_key(report);
+                            } else if (hid.type == xhci_hid_type::Keyboard && hid.keyboard) {
+                                hid.keyboard->on_report(report);
                             }
                         }
 
@@ -248,7 +248,7 @@ namespace USB {
         m_doorbell_manager->ring_doorbell(hid.slot, hid.dci);
     }
 
-    void xhci_driver::_init_hid_endpoint(xhci_device* device, const xhci_usb_endpoint& ep, const xhci_hid_type type) const {
+    void xhci_driver::_init_hid_endpoint(xhci_device* device, const xhci_usb_endpoint& ep, const xhci_hid_type type, const uint8_t interface_num) const {
         void* buf_virt = alloc_xhci_memory(ep.max_packet_size);
         const uintptr_t buf_phys = xhci_get_physical_addr(buf_virt);
 
@@ -259,6 +259,11 @@ namespace USB {
         hid.buf_phys = buf_phys;
         hid.max_packet_size = ep.max_packet_size;
         hid.type = type;
+        hid.interface_num = interface_num;
+
+        // Create the input device before arming, so the first report already has somewhere to go.
+        if (type == xhci_hid_type::Keyboard)
+            hid.keyboard = input::create_device<usb_keyboard>(device, interface_num);
 
         device->set_hid_ep(hid);
         _arm_interrupt_in(device, hid);
@@ -628,7 +633,11 @@ namespace USB {
                 mouse_state = {};
                 log::info("[ xHCI ] Mouse removed");
             } else if (hid.type == xhci_hid_type::Keyboard) {
-                kb_state = {};
+                if (hid.keyboard) {
+                    hid.keyboard->release_all();          // so Shift etc. don't stay stuck
+                    input::unregister_device(hid.keyboard);
+                    delete hid.keyboard;
+                }
                 log::info("[ xHCI ] Keyboard removed");
             }
         }
@@ -773,7 +782,7 @@ namespace USB {
 
                 for (auto ep : iface.endpoints) {
                     if (ep.type == 0x03 && ep.is_in) {
-                        _init_hid_endpoint(device, ep, hid_type);
+                        _init_hid_endpoint(device, ep, hid_type, iface.number);
                         break;
                     }
                 }
@@ -1137,5 +1146,16 @@ namespace USB {
         req.wIndex = interface_num;
         req.wLength = 0;
         return _send_control_transfer(device, req, nullptr, 0);
+    }
+
+    int32_t xhci_driver::hid_set_report(const xhci_device* device, const uint8_t interface_num, const uint8_t report_type,
+                                        const uint8_t report_id, void* data, const uint16_t length) {
+        xhci_device_request_packet req = {};
+        req.bRequestType = 0x21;                       // host->device, class, interface
+        req.bRequest = 0x09;                           // SET_REPORT
+        req.wValue = (report_type << 8) | report_id;   // 1 = input, 2 = output, 3 = feature
+        req.wIndex = interface_num;
+        req.wLength = length;
+        return _send_control_transfer(device, req, data, length);
     }
 }

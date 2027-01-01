@@ -2,7 +2,6 @@
 
 #include "string.hpp"
 #include "arch/x86_64/syscall/syscall.hpp"
-#include "drivers/video/vga.hpp"
 #include "drivers/video/framebuffer.hpp"
 #include "kernel/system.hpp"
 

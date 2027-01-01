@@ -3,6 +3,7 @@
 #include "arch/x86_64/interrupts/IDT.hpp"
 #include "uacpi/uacpi.h"
 #include "uacpi/utilities.h"
+#include "input/input.hpp"
 
 namespace drivers::ps2 {
     constexpr const char* const ps2k_pnp_ids[] = {
@@ -14,7 +15,17 @@ namespace drivers::ps2 {
     constexpr i32 DATA_PORT = 0x60;
     constexpr i32 OUTPUT_PORT = 0x60;
 
-    extern bool extended;
+    class ps2_keyboard final : public input::device {
+    public:
+        explicit ps2_keyboard(const i8 port) : device("PS/2 Keyboard"), port(port) {}
+        void set_leds(const u8) override;
+        void on_byte(const u8);
+    private:
+        i8 port;
+        bool e0 = false;
+        u8 e1_remaining = 0;
+    };
+
 
     struct status_register {
         u8 output_buffer_status : 1; // before reading result from output port, make sure this is 1

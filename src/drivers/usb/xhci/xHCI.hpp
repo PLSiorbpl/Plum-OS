@@ -21,6 +21,10 @@ namespace USB {
 
         void process_pending_port_changes();
 
+        // HID class SET_REPORT (e.g. keyboard LEDs: report_type 0x02 = output)
+        int32_t hid_set_report(const xhci_device* device, uint8_t interface_num, uint8_t report_type,
+                               uint8_t report_id, void* data, uint16_t length);
+
         uintptr_t m_xhci_base;
     private:
         xhci_device* m_slot_devices[256] = {};
@@ -142,7 +146,7 @@ namespace USB {
         int32_t _configure_endpoint(xhci_device* device,const xhci_usb_endpoint& ep);
         int32_t _hid_set_idle(const xhci_device* device, uint8_t interface_num);
         int32_t _hid_set_protocol(const xhci_device* device, uint8_t interface_num, uint8_t protocol);
-        void _init_hid_endpoint(xhci_device* device, const xhci_usb_endpoint& ep, xhci_hid_type type) const;
+        void _init_hid_endpoint(xhci_device* device, const xhci_usb_endpoint& ep, xhci_hid_type type, uint8_t interface_num) const;
         void _arm_interrupt_in(const xhci_device* device, const xhci_hid_endpoint& hid) const;
         bool _wait_for_transfer(uint8_t slot, uint8_t dci, xhci_pending_transfer* out, uint32_t timeout_ms = 1000);
     };

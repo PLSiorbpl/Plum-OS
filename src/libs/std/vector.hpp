@@ -177,15 +177,15 @@ namespace std {
         }
 
         T& at(size_t index) {
-            if (index < m_size)
-                return m_data[index];
-            return T();
+            if (index >= m_size)
+                __builtin_trap();
+            return m_data[index];
         }
 
         const T& at(size_t index) const {
-            if (index < m_size)
-                return m_data[index];
-            return T();
+            if (index >= m_size)
+                __builtin_trap();
+            return m_data[index];
         }
     };
 }

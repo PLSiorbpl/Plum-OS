@@ -3,6 +3,7 @@
 
 namespace hpet {
     inline volatile u64 frequency = 0;
+    inline volatile u64 period_fs = 0;
     inline volatile u64 ticks_per_ms = 0;
     inline volatile u64 ticks_per_us = 0;
 
@@ -90,4 +91,11 @@ namespace hpet {
     void sleep(u64 ticks);
     void sleep_ms(u64 ms);
     void sleep_us(u64 us);
+    u64 now();      // raw counter ticks
+    u64 now_ns();
+    u64 now_us();
+    u64 now_ms();
+
+    u64 ticks_to_ns(u64 ticks);
+    u64 ns_to_ticks(u64 ns);
 }

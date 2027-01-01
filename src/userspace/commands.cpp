@@ -28,7 +28,7 @@ Command commands[] = {
 
                 while (!client) {
                     auto key = std::cin();
-                    if (key == kb::key_code::KEY_ESC) { if (client) client->close(); server->close(); return; }
+                    if (key == input::key::ESC) { if (client) client->close(); server->close(); return; }
 
                     client = server->accept();
                 }
