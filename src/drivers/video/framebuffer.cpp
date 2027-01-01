@@ -10,18 +10,6 @@
 #include "libc/memory.hpp"
 
 namespace framebuffer {
-    constexpr i32 BACKGROUND_COLOR = 0x0F0F0F;
-
-    void framebuffer::move_cursor(int x, int y) {
-        cursor_x += x;
-        cursor_y += y;
-    }
-
-    void framebuffer::set_cursor(int x, int y) {
-        cursor_x = x;
-        cursor_y = y;
-    }
-
     void framebuffer::init(framebuffer_info framebuffer) {
         if (!framebuffer.base)
             return;
@@ -35,9 +23,6 @@ namespace framebuffer {
             framebuffer.size,
             Paging::Profile::VramWC
         );
-        clear(BACKGROUND_COLOR);
-        height_in_chars = info.height / 16;
-        width_in_chars = info.width / 8;
         initialized = true;
         swap();
     }
@@ -50,10 +35,7 @@ namespace framebuffer {
     }
 
     void framebuffer::clear(const u32 color) {
-        const bool old_flag = x64::get_INT_flag();
-        x64::set_INT_flag(false);
         memset32(back_buffer, color, info.height * info.pixels_in_scanline);
-        x64::set_INT_flag(old_flag);
         is_dirty = true;
     }
 
@@ -61,81 +43,35 @@ namespace framebuffer {
         back_buffer[(y * info.pixels_in_scanline) + x] = color;
     }
 
-    void framebuffer::put_char_at(const char c, const u32 x, const u32 y, const u32 color) {
+    void framebuffer::draw_glyph(const char c, const u32 x, const u32 y, const u32 color, const u32 bg_color) {
         if (!initialized)
             return;
         is_dirty = true;
-        const auto pixel_x = x * 8;
-        const auto pixel_y = y * 16;
         const u8* glyph = glyph::get(c);
         for (int row = 0; row < 16; row++) {
-            if (pixel_y + row >= info.height)
+            if (y + row >= info.height)
                 break;
             for (int col = 0; col < 8; col++) {
-                if (pixel_x + col >= info.width)
+                if (x + col >= info.width)
                     break;
                 const bool set = glyph[row] & (0b10000000 >> col);
-                set_pixel(pixel_x + col, pixel_y + row, set ? color : BACKGROUND_COLOR);
+                set_pixel(x + col, y + row, set ? color : bg_color);
             }
         }
     }
 
-    void framebuffer::put_char(const char c, const u32 color) {
-        if (!initialized)
+    void framebuffer::scroll_up(u32 pixels, u32 color) {
+        if (!initialized || pixels == 0)
             return;
-        if (c == '\t') { // Tab
-            inc_cursor(4);
-            put_char(' ', color);
+
+        if (pixels >= info.height) {
+            clear(color);
             return;
         }
-        if (c == '\n') { // Return
-            cursor_x = 0;
-            cursor_y++;
-            if (cursor_y >= height_in_chars) {
-                scroll();
-                cursor_y = height_in_chars - 1;
-            }
-            return;
-        }
-        if (c == '\b') { // Backspace
-            put_char_at(' ', cursor_x, cursor_y, color); // just in case
-            dec_cursor(1);
-            put_char_at(' ', cursor_x, cursor_y, color);
-            return;
-        }
-
-        put_char_at(c, cursor_x, cursor_y, color);
-
-        inc_cursor(1);
-    }
-
-    void framebuffer::scroll(const u32 lines) {
-        if (!initialized) {
-            log::error("[ FB ] Tried to scrool with uninitialized framebuffer");
-            return;
-        }
-        if (lines == 0) {
-            log::error("[ FB ] Tried to scroll 0 lines");
-            return;
-        }
-
-        constexpr uint32_t px_per_line = 16;
-        uint32_t scroll_px = lines * px_per_line;
-
-        if (scroll_px >= info.height) {
-            clear(BACKGROUND_COLOR);
-            return;
-        }
-
-        const bool old_flag = x64::get_INT_flag();
-        x64::set_INT_flag(false);
 
         const uint32_t pitch = info.pixels_in_scanline;
-
-        memcpy(back_buffer,back_buffer + scroll_px * pitch,(info.height - scroll_px) * pitch * sizeof(u32));
-        memset32(back_buffer + (info.height - scroll_px) * pitch,BACKGROUND_COLOR,scroll_px * pitch);
-
+        memmove(back_buffer, back_buffer + pixels * pitch, (info.height - pixels) * pitch * sizeof(u32));
+        memset32(back_buffer + (info.height - pixels) * pitch, color, pixels * pitch);
         is_dirty = true;
-        x64::set_INT_flag(old_flag);
     }
 }

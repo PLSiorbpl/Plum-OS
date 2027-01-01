@@ -4,6 +4,7 @@
 #include "kernel/process/FileDescriptor.hpp"
 #include "std/printf.hpp"
 #include "std/unique.hpp"
+#include "kernel/system.hpp"
 
 namespace fs {
     struct BlockDevice {
@@ -24,16 +25,14 @@ namespace fs {
     class stdoutObject : public vfs::OpenFile {
     public:
         int64_t write(const void* buffer, size_t size) override {
-            std::kernel::printf((char *)buffer);
-            return size;
+            return systemPL::console_tty.write(static_cast<const char*>(buffer), size);
         }
     };
 
     class stdinObject : public vfs::OpenFile {
     public:
         int64_t read(void* buffer, size_t size) override {
-            *static_cast<char*>(buffer) = kb::to_char(kb::read_key());
-            return 1;
+            return systemPL::console_tty.read(static_cast<char*>(buffer), size);
         }
     };
 

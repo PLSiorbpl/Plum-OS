@@ -10,8 +10,8 @@ namespace std {
 
     namespace kernel {
         void printf(const char* text, ...);
-        void print(const char* text, Color color = Color::LightGray);
-        void put_char(char c, Color color = Color::LightGray);
+        void print(const char* text);
+        void put_char(char c);
     }
 
     void printf(const char* text, Output out = Output::std_out, ...);

@@ -60,4 +60,14 @@ namespace log {
 
         std::kernel::printf(buf, args...);
     }
+
+    template<typename... Args>
+    void ln(const char* text, Args&&... args) {
+        char buf[1024];
+        int n = 0;
+        n += std::strcpy(buf + n , text);
+        n += std::strcpy(buf + n, "\n");
+
+        std::kernel::printf(buf, args...);
+    }
 }

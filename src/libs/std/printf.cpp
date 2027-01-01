@@ -11,7 +11,6 @@ namespace std {
             __builtin_va_list args;
             __builtin_va_start(args, text);
 
-            auto active_color = Color::White;
             for (int i = 0; text[i] != '\0'; i++) {
                 const char c = text[i];
 
@@ -21,35 +20,35 @@ namespace std {
                     const char arg = text[i + 1];
                     switch (arg) {
                         case 'c':
-                            put_char(static_cast<char>(__builtin_va_arg(args, int)), active_color);
+                            put_char(static_cast<char>(__builtin_va_arg(args, int)));
                             break;
                         case 's':
-                            print(__builtin_va_arg(args, const char*), active_color);
+                            print(__builtin_va_arg(args, const char*));
                             break;
                         case 'l':
                             std::to_str(num_buf, __builtin_va_arg(args, long long));
-                            print(num_buf, active_color);
+                            print(num_buf);
                             break;
                         case 'i':
                         case 'd':
                             std::to_str(num_buf, __builtin_va_arg(args, int));
-                            print(num_buf, active_color);
+                            print(num_buf);
                             break;
                         case 'u':
                             std::to_str(num_buf, __builtin_va_arg(args, unsigned int));
-                            print(num_buf, active_color);
+                            print(num_buf);
                             break;
                         case 'x':
                             std::to_hex_str(num_buf, __builtin_va_arg(args, unsigned long long));
-                            print(num_buf, active_color);
+                            print(num_buf);
                             break;
                         case 'f':
                             std::to_str(num_buf, __builtin_va_arg(args, double));
-                            print(num_buf, active_color);
+                            print(num_buf);
                             break;
 
                         default: {
-                            put_char(c, active_color);
+                            put_char(c);
                             continue;
                         }
                     }
@@ -58,83 +57,20 @@ namespace std {
                     continue;
                 }
 
-                if (c == '&') {
-                    const char arg = text[i + 1];
-                    switch (arg) {
-                        case '0':
-                            active_color = Color::Black;
-                            break;
-                        case '1':
-                            active_color = Color::Blue;
-                            break;
-                        case '2':
-                            active_color = Color::Green;
-                            break;
-                        case '3':
-                            active_color = Color::Cyan;
-                            break;
-                        case '4':
-                            active_color = Color::Red;
-                            break;
-                        case '5':
-                            active_color = Color::Magenta;
-                            break;
-                        case '6':
-                            active_color = Color::Brown;
-                            break;
-                        case '7':
-                            active_color = Color::LightGray;
-                            break;
-                        case '8':
-                            active_color = Color::DarkGray;
-                            break;
-                        case '9':
-                            active_color = Color::LightBlue;
-                            break;
-                        case 'a':
-                            active_color = Color::LightGreen;
-                            break;
-                        case 'b':
-                            active_color = Color::LightCyan;
-                            break;
-                        case 'c':
-                            active_color = Color::LightRed;
-                            break;
-                        case 'd':
-                            active_color = Color::Pink;
-                            break;
-                        case 'e':
-                            active_color = Color::Yellow;
-                            break;
-                        case 'f':
-                            active_color = Color::White;
-                            break;
-
-                        default: {
-                            put_char(c, active_color);
-                            continue;
-                        }
-                    }
-
-                    i++;
-                    continue;
-                }
-
-                put_char(c, active_color);
+                put_char(c);
             }
 
             __builtin_va_end(args);
         }
 
-        void print(const char *text, const Color color) {
+        void print(const char *text) {
             for (int i = 0; text[i] != '\0'; i++) {
-                systemPL::fb.put_char(text[i], color_to_rgb(color));
+                put_char(text[i]);
             }
         }
 
-        void put_char(const char c, const Color color) {
-            //drivers::vga::put_char(c, color);
-            systemPL::fb.put_char(c, color_to_rgb(color));
+        void put_char(const char c) {
+            systemPL::screen.write(&c, 1);
         }
     }
 
@@ -148,7 +84,7 @@ namespace std {
             const char c = text[i];
 
             if (pos >= 1024) {
-                sys_write(0, buf, pos);
+                sys_write(1, buf, pos);
                 pos = 0;
             }
 
@@ -166,7 +102,7 @@ namespace std {
                         const size_t len = std::strlen(str);
 
                         if (pos+len >= 1024) {
-                            sys_write(0, buf, pos);
+                            sys_write(1, buf, pos);
                             pos = 0;
                         }
 
@@ -179,7 +115,7 @@ namespace std {
                         size = std::to_str(num_buf, __builtin_va_arg(args, long long));
 
                         if (pos+size >= 1024) {
-                            sys_write(0, buf, pos);
+                            sys_write(1, buf, pos);
                             pos = 0;
                         }
 
@@ -192,7 +128,7 @@ namespace std {
                         size = std::to_str(num_buf, __builtin_va_arg(args, int));
 
                         if (pos+size >= 1024) {
-                            sys_write(0, buf, pos);
+                            sys_write(1, buf, pos);
                             pos = 0;
                         }
 
@@ -204,7 +140,7 @@ namespace std {
                         size = std::to_str(num_buf, __builtin_va_arg(args, unsigned int));
 
                         if (pos+size >= 1024) {
-                            sys_write(0, buf, pos);
+                            sys_write(1, buf, pos);
                             pos = 0;
                         }
 
@@ -216,7 +152,7 @@ namespace std {
                         size = std::to_hex_str(num_buf, __builtin_va_arg(args, unsigned long long));
 
                         if (pos+size >= 1024) {
-                            sys_write(0, buf, pos);
+                            sys_write(1, buf, pos);
                             pos = 0;
                         }
 
@@ -228,7 +164,7 @@ namespace std {
                         size = std::to_str(num_buf, __builtin_va_arg(args, double));
 
                         if (pos+size >= 1024) {
-                            sys_write(0, buf, pos);
+                            sys_write(1, buf, pos);
                             pos = 0;
                         }
 
@@ -251,21 +187,8 @@ namespace std {
         }
 
         buf[pos] = '\0';
-        sys_write(0, buf, pos);
+        sys_write(1, buf, pos);
 
         __builtin_va_end(args);
-    }
-
-    void move_cursor(const int offset_x, const int offset_y) {
-        systemPL::fb.move_cursor(offset_x, offset_y);
-    }
-    void set_cursor(const int x, const int y) {
-        systemPL::fb.set_cursor(x, y);
-    }
-    glm::ivec2 get_cursor() {
-        return systemPL::fb.get_cursor();
-    }
-    glm::ivec2 get_terminal_size() {
-        return systemPL::fb.get_terminal_size();
     }
 }

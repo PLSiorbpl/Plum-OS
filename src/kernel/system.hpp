@@ -7,6 +7,8 @@
 #include "fs/partition/partition_manager.hpp"
 #include "drivers/video/framebuffer.hpp"
 #include "std/types.hpp"
+#include "tty/console.hpp"
+#include "tty/tty.hpp"
 
 struct Framebuffer;
 
@@ -25,6 +27,8 @@ namespace systemPL {
     extern drivers::acpi::acpi acpi;
     extern apic::IOAPIC ioapic;
     extern fs::ext2::Ext2 ext2;
+    extern console screen;
+    extern tty::line_discipline console_tty;
 
     void Init(framebuffer::framebuffer_info framebuffer_info);
 }

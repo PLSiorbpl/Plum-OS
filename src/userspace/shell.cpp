@@ -18,9 +18,9 @@ extern "C" void user_space_main() {
     //OpenPL::Framebuffer framebuffer = ctx.create_framebuffer(0, 0);
     //ctx.bind_framebuffer(framebuffer);
     sys_swap_framebuffer();
-    sys_open("/dev/stdout", 0, 0);
-    sys_open("/dev/stdin", 0, 0);
-    sys_open("/dev/input/kbd", 0, 0);
+    sys_open("/dev/stdin", 0, 0); // fd0
+    sys_open("/dev/stdout", 0, 0); // fd1
+    sys_open("/dev/input/kbd", 0, 0); // fd2
 
     std::printf("\n&aPrintf(%/i %/u %/s %/x %/c %/l %/f) &c%i %u %s %x %c %l %f\n", std::Output::std_out, -6767, 6767, "LOL",
                 0x00006677, 'j', 0x7FFFFFFFFFFFFFFF, 3.146767);
@@ -28,42 +28,20 @@ extern "C" void user_space_main() {
 
     list_commands(0, nullptr);
 
-    std::printf("&fPlum-OS> ");
-
-    static char buffer[256];
-    static int i = 0;
-
+    char buffer[256];
     while (true) {
+        std::printf("&fPlum-OS> ");
         sys_swap_framebuffer();
-        const char key = std::cin();
-
-        if (key == '\0')
+        const i64 n = sys_read(0, buffer, sizeof buffer - 1);
+        if (n <= 0)
             continue;
 
-        if (key == '\b') {
-            if (i <= 0)
-                continue;
-            if (buffer[i-1] == '\t') {
-                std::printf("\b\b\b");
-            }
-            std::printf("\b");
-            buffer[i-1] = '\0';
-            i--;
-        } else if (key == '\n') {
-            buffer[i] = '\0';
-            std::printf("\n");
+        buffer[n] = '\0';
+        if (buffer[n - 1] == '\n')
+            buffer[n - 1] = '\0';
 
+        if (buffer[0] != '\0')
             run_program(buffer);
-
-            std::printf("&fPlum-OS> ");
-            i = 0;
-        } else {
-            if (i >= 256)
-                continue;
-            buffer[i] = key;
-            std::printf("%c", std::Output::std_out, key);
-            i++;
-        }
     }
 }
 

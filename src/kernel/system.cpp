@@ -41,6 +41,9 @@ namespace systemPL {
     apic::IOAPIC ioapic;
     fs::ext2::Ext2 ext2;
 
+    console screen { fb };
+    tty::line_discipline console_tty { screen };
+
     void Init(framebuffer::framebuffer_info framebuffer_info) {
         init_tss();
 
@@ -75,6 +78,7 @@ namespace systemPL {
         heap::heap_init(1024*1024*256);
 
         fb.init(framebuffer_info);
+        screen.init();
 
         log::info("IDT:\n"); fb.swap();
         IDT::IDT_Install();

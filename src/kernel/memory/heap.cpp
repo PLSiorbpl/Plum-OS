@@ -209,7 +209,7 @@ namespace heap {
         uint64_t all = 0;
         uint64_t b_count = 0;
         uint64_t total_blocks = 0;
-        uint32_t heigh = systemPL::fb.get_height_in_chars();
+        uint32_t heigh = systemPL::fb.get_screen_info().height / 16;
 
         std::kernel::printf("&bHeap Visualization\n");
         for (const Block* b = heap_head; b; b = b->next) {

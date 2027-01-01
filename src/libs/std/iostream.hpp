@@ -9,7 +9,7 @@ namespace std {
      */
     inline char cin() {
         char c{};
-        sys_read(1, reinterpret_cast<const char *>(&c), 1);
+        sys_read(0, reinterpret_cast<const char *>(&c), 1);
         return c;
     }
 }
